@@ -6,18 +6,20 @@
  * an item to the right and hold one item fewer. When the rod drops, the whole pile moves down one row.
  */
 
-export const COLS = 8;
+export const COLS = 10;
+/** World units per sim unit: the wardrobe is 8 world units wide whatever COLS is. */
+export const K = 8 / COLS;
 export const RH = Math.sqrt(3) / 2; // row height
 /** A pile reaching this many rows below the rod's starting line means the door won't close: lost. */
-export const DANGER_ROWS = 12;
+export const DANGER_ROWS = 15;
 export const DANGER_Y = DANGER_ROWS * RH;
 /** Where items are thrown from (the laundry basket), in sim units. */
-export const LAUNCH = { x: COLS / 2, y: 13.4 };
+export const LAUNCH = { x: COLS / 2, y: 13.4 / K };
 /** Projectile centre to item centre distance that counts as a hit (a little under 1 to be forgiving). */
 const R_HIT = 0.8;
 /** The thong knocks down every item within this distance of where it lands. */
 const THONG_REACH = 2.05;
-const GRID_ROWS = 22;
+const GRID_ROWS = 28;
 /** Removing this many items with one throw earns a thong. */
 export const THONG_COMBO = 6;
 
@@ -33,20 +35,18 @@ export interface LevelDef {
   rows: number;
   /** The rod drops one row after this many throws. */
   dropEvery: number;
-  /** Length of the aiming guide, in units (99 = the whole path). */
-  guide: number;
   /** Chance an item copies a neighbour's type when the pile is made (bigger = bigger same-type clumps = easier). */
   clump: number;
   name: string;
 }
 
 const LEVELS: LevelDef[] = [
-  { types: 3, rows: 4, dropEvery: 8, guide: 99, clump: 0.3, name: 'Sunday morning' },
-  { types: 3, rows: 5, dropEvery: 8, guide: 99, clump: 0.25, name: 'After the gym' },
-  { types: 3, rows: 6, dropEvery: 8, guide: 99, clump: 0.2, name: 'Laundry day' },
-  { types: 4, rows: 5, dropEvery: 7, guide: 16, clump: 0.3, name: 'Towel avalanche' },
-  { types: 4, rows: 6, dropEvery: 7, guide: 16, clump: 0.25, name: 'Sock mountain' },
-  { types: 4, rows: 7, dropEvery: 7, guide: 16, clump: 0.2, name: 'Guests are coming' },
+  { types: 3, rows: 5, dropEvery: 8, clump: 0.3, name: 'Sunday morning' },
+  { types: 3, rows: 6, dropEvery: 8, clump: 0.25, name: 'After the gym' },
+  { types: 3, rows: 7, dropEvery: 8, clump: 0.2, name: 'Laundry day' },
+  { types: 4, rows: 6, dropEvery: 7, clump: 0.3, name: 'Towel avalanche' },
+  { types: 4, rows: 8, dropEvery: 7, clump: 0.25, name: 'Sock mountain' },
+  { types: 4, rows: 9, dropEvery: 7, clump: 0.2, name: 'Guests are coming' },
 ];
 
 /** Level i (zero-based). Past the table the pile keeps growing and the rod drops sooner. */
@@ -55,9 +55,9 @@ export function levelDef(i: number): LevelDef {
   const k = i - LEVELS.length;
   return {
     types: 5,
-    rows: Math.min(8, 6 + Math.floor(k / 2)),
+    rows: Math.min(10, 8 + Math.floor(k / 2)),
     dropEvery: Math.max(4, 6 - Math.floor(k / 3)),
-    guide: 10,
+   
     clump: 0.2,
     name: `Closet chaos #${k + 1}`,
   };

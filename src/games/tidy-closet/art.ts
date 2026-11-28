@@ -279,7 +279,7 @@ export function drawRoom(c: CanvasRenderingContext2D, rodY: number, dangerY: num
 }
 
 /** Wire hanger hook from the rod down to a top-row item. */
-export function drawHook(c: CanvasRenderingContext2D, x: number, rodY: number, itemY: number) {
+export function drawHook(c: CanvasRenderingContext2D, x: number, rodY: number, itemY: number, s = 1) {
   c.save();
   c.strokeStyle = '#6f7682';
   c.lineWidth = 0.045;
@@ -287,10 +287,10 @@ export function drawHook(c: CanvasRenderingContext2D, x: number, rodY: number, i
   c.beginPath();
   c.arc(x, rodY + 0.02, 0.1, Math.PI, Math.PI * 2.4);
   c.moveTo(x, rodY + 0.12);
-  c.lineTo(x, itemY - 0.38);
-  c.moveTo(x - 0.32, itemY - 0.28);
-  c.lineTo(x, itemY - 0.42);
-  c.lineTo(x + 0.32, itemY - 0.28);
+  c.lineTo(x, itemY - 0.38 * s);
+  c.moveTo(x - 0.32 * s, itemY - 0.28 * s);
+  c.lineTo(x, itemY - 0.42 * s);
+  c.lineTo(x + 0.32 * s, itemY - 0.28 * s);
   c.stroke();
   c.restore();
 }

@@ -1,6 +1,6 @@
 /** Tidy the Closet engine: canvas loop, animations and input on top of the rules in sim.ts. */
 import {
-  DANGER_ROWS, DANGER_Y, LAUNCH, RH, THONG, cellX, cellY, clampAngle, copyGrid, forEachItem, lowestRow, newLevel, shoot,
+  COLS, DANGER_ROWS, DANGER_Y, K, LAUNCH, RH, THONG, cellX, cellY, clampAngle, copyGrid, forEachItem, lowestRow, newLevel, shoot,
   stars, swap, trace, type Grid, type ShotResult, type State, type Pt,
 } from './sim';
 import {
@@ -17,10 +17,12 @@ export interface Callbacks {
 }
 
 /** sim -> world coordinates */
-const wx = (x: number) => IN_X + x;
-const wy = (y: number) => ROD_Y + y;
+const wx = (x: number) => IN_X + x * K;
+const wy = (y: number) => ROD_Y + y * K;
 const LAUNCH_W = { x: wx(LAUNCH.x), y: wy(LAUNCH.y) };
 const SPEED = 24; // units per second while flying
+/** The aim guide shows this share of the path to the landing point. */
+const GUIDE_SHARE = 0.5;
 
 type Particle =
   | { kind: 'fold'; x: number; y: number; t: number; age: number; delay: number }
@@ -338,21 +340,22 @@ export class Engine {
     const c = this.ctx;
     const s = this.scale * this.dpr;
     c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 1;
     c.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const sh = this.shake > 0 ? Math.sin(this.time * 70) * this.shake * 0.25 : 0;
     c.setTransform(s, 0, 0, s, sh * s, 0);
     const t = this.time;
     const drop = this.shownDrop;
-    const rodY = ROD_Y + drop * RH;
+    const rodY = ROD_Y + drop * RH * K;
     const alarm = this.st.status === 'play' && this.st.drop + lowestRow(this.shown) >= DANGER_ROWS - 2;
-    drawRoom(c, rodY, ROD_Y + DANGER_Y, t, alarm);
+    drawRoom(c, rodY, ROD_Y + DANGER_Y * K, t, alarm);
 
     // clothes on the rod
-    for (let col = 0; col < 8; col++)
-      if (this.shown[0][col] !== -1) drawHook(c, wx(cellX(0, col)), rodY, wy(cellY(0, drop)));
+    for (let col = 0; col < COLS; col++)
+      if (this.shown[0][col] !== -1) drawHook(c, wx(cellX(0, col)), rodY, wy(cellY(0, drop)), K);
     forEachItem(this.shown, (r, col, type) => {
       const sway = Math.sin(t * 1.6 + r * 0.7 + col) * 0.03;
-      drawItem(c, type, wx(cellX(r, col)), wy(cellY(r, drop)), 1, sway);
+      drawItem(c, type, wx(cellX(r, col)), wy(cellY(r, drop)), K, sway);
     });
 
     // aiming guide
@@ -360,7 +363,7 @@ export class Engine {
 
     // basket with the current item, the next item, Rosie
     drawBasket(c, false);
-    if (!this.flight && this.st.status === 'play') this.drawLoaded(this.st.current, LAUNCH_W.x, LAUNCH_W.y - 0.3, 1.05);
+    if (!this.flight && this.st.status === 'play') this.drawLoaded(this.st.current, LAUNCH_W.x, LAUNCH_W.y - 0.3, 0.95);
     drawBasket(c, true);
     drawNextSpot(c);
     if (this.st.status === 'play') this.drawLoaded(this.st.next, NEXT.x, NEXT.y, 0.85);
@@ -370,23 +373,23 @@ export class Engine {
     const f = this.flight;
     if (f) {
       const p = this.along(f);
-      if (f.type === THONG) this.glow(p.x, p.y, 0.75);
-      drawItem(c, f.type, p.x, p.y, 1, t * (f.type === THONG ? 14 : 5));
+      if (f.type === THONG) this.glow(p.x, p.y, 0.75 * K);
+      drawItem(c, f.type, p.x, p.y, K, t * (f.type === THONG ? 14 : 5));
     }
 
     // particles
     for (const p of this.parts) {
       if ('delay' in p && p.delay > 0) {
-        if (p.kind === 'fold') drawItem(c, p.t, p.x, p.y);
+        if (p.kind === 'fold') drawItem(c, p.t, p.x, p.y, K);
         continue;
       }
       if (p.kind === 'fold') {
         const k = Math.min(1, p.age / 0.3);
         c.globalAlpha = 1 - k * 0.6;
-        drawItem(c, p.t, p.x, p.y - k * 0.3, 1 + k * 0.15, 0, k * 0.85);
+        drawItem(c, p.t, p.x, p.y - k * 0.3, K * (1 + k * 0.15), 0, k * 0.85);
         c.globalAlpha = 1;
         if (k > 0.6) this.star(p.x, p.y - 0.3, (1 - k) * 0.9);
-      } else if (p.kind === 'fall') drawItem(c, p.t, p.x, p.y, p.fetch >= 0 ? 0.8 : 1, p.rot, 0, false);
+      } else if (p.kind === 'fall') drawItem(c, p.t, p.x, p.y, p.fetch >= 0 ? 0.8 : K, p.rot, 0, false);
       else if (p.kind === 'spark') {
         c.globalAlpha = 1 - p.age / p.life;
         c.fillStyle = p.color;
@@ -458,7 +461,10 @@ export class Engine {
     const c = this.ctx;
     const tr = trace(this.st.grid, this.st.drop, angle);
     const pts = tr.points.map((q) => ({ x: wx(q.x), y: wy(q.y) }));
-    const max = this.st.def.guide;
+    // only the first half of the way to the pile: the player has to picture the rest (bounces included)
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    const max = total * GUIDE_SHARE;
     const gap = 0.36;
     let d = (this.time * 1.2) % gap;
     let walked = 0;
@@ -469,7 +475,10 @@ export class Engine {
       while (d <= len) {
         const k = d / len;
         const fade = 1 - (walked + d) / (max + 0.01);
-        if (fade <= 0) return;
+        if (fade <= 0) {
+          c.globalAlpha = 1;
+          return;
+        }
         c.globalAlpha = Math.min(0.85, fade * 1.5);
         c.beginPath();
         c.arc(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, 0.075, 0, Math.PI * 2);
@@ -480,11 +489,5 @@ export class Engine {
       walked += len;
     }
     c.globalAlpha = 1;
-    // ghost of where it lands
-    if (tr.cell && this.st.current !== THONG && max >= 99) {
-      c.globalAlpha = 0.35;
-      drawItem(c, this.st.current, wx(cellX(tr.cell.r, tr.cell.c)), wy(cellY(tr.cell.r, this.st.drop)), 1, 0, 0, false);
-      c.globalAlpha = 1;
-    }
   }
 }

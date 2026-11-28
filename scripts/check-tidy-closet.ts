@@ -61,7 +61,7 @@ for (let lv = 0; lv < 8; lv++) {
     items = 0;
     p = 0;
     const rnd = mulberry32(lv + 77);
-    for (let s = 1; s <= (noise ? SEEDS : 5); s++) {
+    for (let s = 1; s <= (noise ? SEEDS : 3); s++) {
       const st = newLevel(lv, lv * 1000 + s);
       items += st.initialCount;
       p += par(st);
@@ -80,7 +80,7 @@ for (let lv = 0; lv < 8; lv++) {
         if (st.throws <= par(st)) threeStars++;
       }
     }
-    const rate = wins / (noise ? SEEDS : 5);
+    const rate = wins / (noise ? SEEDS : 3);
     parts.push(
       `${noise ? 'sloppy' : 'sharp'} wins ${(rate * 100).toFixed(0).padStart(3)}% throws ${(throws / Math.max(1, wins)).toFixed(1).padStart(4)}` +
         ` 3star ${String(threeStars).padStart(2)} thongs ${String(thongs).padStart(2)}`,
