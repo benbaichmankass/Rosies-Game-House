@@ -15,8 +15,9 @@ import { meta as m7 } from './shabbos/meta';
 import { meta as m8 } from './squeegee/meta';
 import { meta as m9 } from './yard-race/meta';
 import { meta as m10 } from './tidy-closet/meta';
+import { meta as m11 } from './rosie-walk/meta';
 
-export const GAMES: GameMeta[] = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10];
+export const GAMES: GameMeta[] = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11];
 
 export const GAME_COMPONENTS: Record<string, LazyExoticComponent<ComponentType<GameProps>>> = {
   'bed-puzzle': lazy(() => import('./bed-puzzle')),
@@ -30,6 +31,7 @@ export const GAME_COMPONENTS: Record<string, LazyExoticComponent<ComponentType<G
   'squeegee': lazy(() => import('./squeegee')),
   'yard-race': lazy(() => import('./yard-race')),
   'tidy-closet': lazy(() => import('./tidy-closet')),
+  'rosie-walk': lazy(() => import('./rosie-walk')),
 };
 
 export const ROOMS: { id: RoomId; name: string }[] = [
