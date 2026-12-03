@@ -16,6 +16,9 @@ const freshDoc = (white: string, black: string, prev?: GameDoc | null): GameDoc 
   endedAt: 0, wins: prev?.wins ?? {}, games: (prev?.games ?? 0) + (prev ? 1 : 0), at: Date.now(), ping: prev?.ping,
 });
 const lobbyDoc = (prev?: GameDoc | null): GameDoc => ({ ...freshDoc('', '', prev), over: true, lobby: true, games: prev?.games ?? 0 });
+const firstName = (e: string) => nameOf(e);
+const evt = (type: string, by: string, to: string, n: number, game: number, extra: Record<string, unknown> = {}) =>
+  ({ last: { type, by: firstName(by), to: firstName(to), at: Date.now(), n, game, ...extra } });
 const posOf = (d: GameDoc): Pos => ({ board: d.board, turn: d.turn, castle: d.castle, ep: d.ep, half: d.half });
 
 const CSS = `
@@ -65,7 +68,7 @@ export default function Chess({ onExit }: GameProps) {
     if (demo || !cloud || !me) return;
     return cloud.watchPrefs(me, setPrefs);
   }, [cloud, me, demo]);
-  const changePrefs = (p: Prefs) => { setPrefs(p); if (demo) return; void cloud?.savePrefs(me!, p).catch((e) => setMsg(String(e.message || e))); };
+  const changePrefs = (p: Prefs) => { setPrefs(p); if (demo) return; void cloud?.savePrefs(me!, p).then(() => cloud.announce({ prefs: { [firstName(me!)]: p } })).catch((e) => setMsg(String(e.message || e))); };
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30000); return () => window.clearInterval(t); }, []);
 
@@ -98,7 +101,12 @@ export default function Chess({ onExit }: GameProps) {
     }
     setSel(-1); setPromo(null);
     if (demo) setDoc(next);
-    else void cloud?.save(next).catch((e) => setMsg(String(e.message || e)));
+    else {
+      void cloud?.save(next).then(() => {
+        const to = d.turn === 'w' ? d.black : d.white, by = d.turn === 'w' ? d.white : d.black;
+        return cloud.announce(evt(next.over ? 'over' : 'move', by, to, next.n, next.games, next.over ? { result: next.result } : {}));
+      }).catch((e) => setMsg(String(e.message || e)));
+    }
   }, [cloud, demo]);
 
   const opp = me === BEN ? SHAY : me === SHAY ? BEN : '';
@@ -109,7 +117,7 @@ export default function Chess({ onExit }: GameProps) {
     const next = freshDoc(c === 'w' ? me : opp, c === 'w' ? opp : me, d ?? undefined);
     setSel(-1); setPromo(null); setFlip(null);
     if (demo) setDoc(next);
-    else void cloud?.save(next).catch((e) => setMsg(String(e.message || e)));
+    else void cloud?.save(next).then(() => cloud.announce(evt('start', me, opp, 0, next.games))).catch((e) => setMsg(String(e.message || e)));
   };
 
   const tap = (i: number) => {
@@ -216,7 +224,7 @@ export default function Chess({ onExit }: GameProps) {
           const wait = mine ? Math.max(0, Math.ceil((10 * 60000 - (now - mine.at)) / 60000)) : 0;
           return (
             <div className="mt-3 text-center">
-              <button className="cx-btn" disabled={wait > 0} style={wait > 0 ? { opacity: 0.5 } : undefined} onClick={() => void cloud?.ping(me!, (doc.ping?.seq ?? 0) + 1).catch((e) => setMsg(String(e.message || e)))}>
+              <button className="cx-btn" disabled={wait > 0} style={wait > 0 ? { opacity: 0.5 } : undefined} onClick={() => void cloud?.ping(me!, (doc.ping?.seq ?? 0) + 1).then(() => cloud.announce(evt('ping', me!, turnEmail, doc.n, doc.games))).catch((e) => setMsg(String(e.message || e)))}>
                 Ping {nameOf(turnEmail)}
               </button>
               <div className="text-xs opacity-70 mt-1">{wait > 0 ? `Pinged. You can ping again in ${wait} min.` : "Nudge them: \"I'm waiting for you\""}</div>
