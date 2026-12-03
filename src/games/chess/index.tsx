@@ -3,6 +3,8 @@ import type { GameProps } from '../../shared/types';
 import { ExitButton } from '../../shared/ExitButton';
 import { apply, colorOf, inCheck, legalMoves, san, startPos, status, type Move, type Pos } from './rules';
 import { Piece, type Who } from './sprites';
+declare const __BUILD_ID__: string;
+const BUILD_ID = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev';
 import { connect, DEFAULT_PREFS, type Cloud, type GameDoc, type NotifyMode, type Prefs } from './cloud';
 
 const BEN = 'ben.baichmankass@gmail.com';
@@ -45,6 +47,7 @@ export default function Chess({ onExit }: GameProps) {
   const [promo, setPromo] = useState<Move | null>(null);
   const [flip, setFlip] = useState<boolean | null>(null);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
+  const [menu, setMenu] = useState(false);
   const docRef = useRef(doc);
   docRef.current = doc;
 
@@ -143,6 +146,45 @@ export default function Chess({ onExit }: GameProps) {
     setSel(colorOf(ch) === pos.turn && legal.some((m) => m.from === i) ? i : -1);
   };
 
+  const settings = (
+    <div className="p-3 rounded-lg text-sm" style={{ background: '#2a2520' }} data-testid="prefs">
+      <div className="font-semibold mb-2">Tell me (through Instinct) when:</div>
+      <select className="w-full p-2 rounded" style={{ background: '#f3ead8', color: '#2a2118' }} value={prefs.mode} onChange={(e) => changePrefs({ ...prefs, mode: e.target.value as NotifyMode })}>
+        <option value="start">Only when a game starts</option>
+        <option value="move">Every move</option>
+        <option value="delay">My turn and I have not moved yet</option>
+      </select>
+      {prefs.mode === 'delay' && (
+        <label className="block mt-2">Delay: <select className="p-1 rounded" style={{ background: '#f3ead8', color: '#2a2118' }} value={prefs.delayMin} onChange={(e) => changePrefs({ ...prefs, delayMin: Number(e.target.value) })}>
+          {[15, 30, 60, 120, 240, 480, 1440].map((m) => <option key={m} value={m}>{m >= 60 ? `${m / 60} hour${m > 60 ? 's' : ''}` : `${m} minutes`}</option>)}
+        </select></label>
+      )}
+    </div>
+    );
+
+  const inGame = !!doc && !doc.lobby && !doc.over && !!opp && !!me;
+  const menuPanel = menu && (
+    <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ background: 'rgba(0,0,0,.55)' }} onClick={() => setMenu(false)} data-testid="menu">
+      <div className="w-full max-w-[480px] p-4 rounded-t-2xl" style={{ background: '#1d1a17', borderTop: '2px solid #5a3c22' }} onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-3">
+          <div className="font-bold text-lg">Menu</div>
+          <button className="cx-btn" style={{ padding: '4px 12px' }} onClick={() => setMenu(false)}>Close</button>
+        </div>
+        {me ? settings : null}
+        {doc && !doc.lobby && (
+          <div className="flex gap-2 mt-3 flex-wrap">
+            <button className="cx-btn" onClick={() => { setFlip(!view); setMenu(false); }}>Flip board</button>
+            {inGame && <button className="cx-btn" onClick={() => { setMenu(false); resetToStart(); }}>{doc!.n === 0 ? 'Change colors' : 'New game'}</button>}
+          </div>
+        )}
+        <div className="mt-4 text-xs opacity-70 flex justify-between items-center">
+          <span>{me ? `Signed in as ${nameOf(me)}` : ''} {me ? <button className="underline ml-1" onClick={() => void cloud?.signOut()}>sign out</button> : null}</span>
+          <span data-testid="build">build {BUILD_ID}</span>
+        </div>
+      </div>
+    </div>
+  );
+
   const body = () => {
     if (me === undefined) return <p className="mt-10 text-center opacity-70">{msg || 'Loading…'}</p>;
     if (me === null)
@@ -155,21 +197,6 @@ export default function Chess({ onExit }: GameProps) {
       );
     if (doc === undefined) return <p className="mt-10 text-center opacity-70">{msg || 'Loading…'}</p>;
     if (!doc || !pos) return <p className="mt-10 px-6 text-center text-red-300">{msg || 'Setting up the board…'}</p>;
-    const settings = (
-      <div className="mt-4 p-3 rounded-lg text-sm" style={{ background: '#2a2520' }} data-testid="prefs">
-        <div className="font-semibold mb-2">Tell me (through Instinct) when:</div>
-        <select className="w-full p-2 rounded" style={{ background: '#f3ead8', color: '#2a2118' }} value={prefs.mode} onChange={(e) => changePrefs({ ...prefs, mode: e.target.value as NotifyMode })}>
-          <option value="start">Only when a game starts</option>
-          <option value="move">Every move</option>
-          <option value="delay">My turn and I have not moved yet</option>
-        </select>
-        {prefs.mode === 'delay' && (
-          <label className="block mt-2">Delay: <select className="p-1 rounded" style={{ background: '#f3ead8', color: '#2a2118' }} value={prefs.delayMin} onChange={(e) => changePrefs({ ...prefs, delayMin: Number(e.target.value) })}>
-            {[15, 30, 60, 120, 240, 480, 1440].map((m) => <option key={m} value={m}>{m >= 60 ? `${m / 60} hour${m > 60 ? 's' : ''}` : `${m} minutes`}</option>)}
-          </select></label>
-        )}
-      </div>
-    );
     const startPanel = (
       <div className="mt-4 text-center" data-testid="start">
         {opp ? (
@@ -192,8 +219,7 @@ export default function Chess({ onExit }: GameProps) {
           <p className="text-center mt-2 opacity-80">One long game, a move whenever you each have a minute.</p>
           {tally && <p className="text-center text-sm mt-2 opacity-70">Wins: {tally}</p>}
           {startPanel}
-          {settings}
-          <p className="text-center text-xs opacity-60 mt-6">Signed in as {nameOf(me)} · <button className="underline" onClick={() => void cloud?.signOut()}>sign out</button></p>
+          <p className="text-center text-xs opacity-60 mt-6">Signed in as {nameOf(me)}</p>
           {msg && <p className="mt-2 text-sm text-red-300 text-center">{msg}</p>}
         </div>
       );
@@ -223,7 +249,7 @@ export default function Chess({ onExit }: GameProps) {
             if (targets.has(i)) cls.push('cx-dot', targets.get(i) ? 'cx-cap' : '');
             return (
               <div key={i} className={cls.join(' ')} data-sq={i} onClick={() => tap(i)} style={{ fontSize: 'min(10.5vw, 48px)' }}>
-                {ch !== '.' && <Piece ch={ch} who={whoOf(ch === 'K' ? doc.white : doc.black)} />}
+                {ch !== '.' && <Piece ch={ch} who={whoOf(ch === 'K' ? doc.white : doc.black)} idx={i} />}
               </div>
             );
           })}
@@ -250,12 +276,6 @@ export default function Chess({ onExit }: GameProps) {
             ))}
           </div>
         )}
-        {settings}
-        <div className="flex justify-between items-center mt-3 text-sm">
-          <button className="cx-btn" onClick={() => setFlip(!view)}>Flip board</button>
-          {!doc.over && opp && <button className="cx-btn" onClick={resetToStart}>{doc.n === 0 ? 'Change colors' : 'New game'}</button>}
-          <span className="opacity-70">Signed in as {nameOf(me)} · <button className="underline" onClick={() => void cloud?.signOut()}>sign out</button></span>
-        </div>
         <div className="mt-3 text-xs opacity-70 leading-5" data-testid="moves">
           {doc.moves.length ? doc.moves.map((m, k) => `${((doc.n - doc.moves.length + k) >> 1) + 1}${(doc.n - doc.moves.length + k) % 2 ? '…' : '.'} ${m}`).join('  ') : 'No moves yet. White starts.'}
         </div>
@@ -270,7 +290,9 @@ export default function Chess({ onExit }: GameProps) {
       <div className="flex items-center gap-3 p-2">
         <ExitButton onExit={onExit} />
         <h1 className="text-lg font-bold">Coffee Table Chess</h1>
+        <button aria-label="Menu" className="cx-btn ml-auto" style={{ padding: '4px 12px', fontSize: 20 }} onClick={() => setMenu(true)} data-testid="gear">⚙</button>
       </div>
+      {menuPanel}
       {body()}
     </div>
   );
