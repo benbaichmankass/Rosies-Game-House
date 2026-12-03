@@ -26,6 +26,8 @@ jobs:
       - run: npm run build
       - name: Game checks (every scripts/check-*.ts)
         run: for f in scripts/check-*.ts; do echo "== $f"; npx tsx "$f" || exit 1; done
+      - name: Add household dashboard
+        run: mkdir -p dist/home && cp home/2-index.html dist/home/index.html
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
 
