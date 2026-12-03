@@ -40,7 +40,7 @@ const $=s=>document.querySelector(s),app=$("#app");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const TABS=["Today","Lists","Packages","Ideas","Money","Calendar","Games","Home"];
 let cur=localStorage.getItem("tab")||"Today",D=[],me=null,unsub=null,err="",tagF="",listF="Groceries";
-const LISTS=["Groceries","Shopping","To-do"];
+const LISTS=["Groceries","Shared","Ben"];
 const T=t=>D.filter(x=>x.type===t);
 const who=()=>(me?.displayName||me?.email||"").split(" ")[0];
 function gate(msg){app.innerHTML=`<div id=gate><h1>🏠 Home</h1><p class=mu>Private. Sign in with an approved Google account.</p><button class=b id=si>Sign in with Google</button><p class=err>${esc(msg||"")}</p></div>`;$("#si").onclick=async()=>{try{await setPersistence(auth,browserLocalPersistence);await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){gate(e.message)}}}
