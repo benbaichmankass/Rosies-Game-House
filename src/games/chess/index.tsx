@@ -120,6 +120,16 @@ export default function Chess({ onExit }: GameProps) {
     else void cloud?.save(next).then(() => cloud.announce(evt('start', me, opp, 0, next.games))).catch((e) => setMsg(String(e.message || e)));
   };
 
+  const resetToStart = () => {
+    const d = docRef.current;
+    if (!d || !me) return;
+    if (d.n > 0 && !d.over && !window.confirm('Abandon this game and pick colors again?')) return;
+    const next = lobbyDoc(d);
+    setSel(-1); setPromo(null); setFlip(null);
+    if (demo) setDoc(next);
+    else void cloud?.save(next).catch((e) => setMsg(String(e.message || e)));
+  };
+
   const tap = (i: number) => {
     if (!doc || !pos || !myTurn || promo) return;
     const ch = pos.board[i];
@@ -243,6 +253,7 @@ export default function Chess({ onExit }: GameProps) {
         {settings}
         <div className="flex justify-between items-center mt-3 text-sm">
           <button className="cx-btn" onClick={() => setFlip(!view)}>Flip board</button>
+          {!doc.over && opp && <button className="cx-btn" onClick={resetToStart}>{doc.n === 0 ? 'Change colors' : 'New game'}</button>}
           <span className="opacity-70">Signed in as {nameOf(me)} · <button className="underline" onClick={() => void cloud?.signOut()}>sign out</button></span>
         </div>
         <div className="mt-3 text-xs opacity-70 leading-5" data-testid="moves">
