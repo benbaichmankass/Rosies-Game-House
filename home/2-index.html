@@ -38,9 +38,9 @@ const cfg={apiKey:"AIzaSyCxmdLLeqDdj48nEWqJGEEulSTbgZKlWcs",authDomain:"home-das
 const fb=initializeApp(cfg),auth=getAuth(fb),db=getFirestore(fb),items=collection(db,"items");
 const $=s=>document.querySelector(s),app=$("#app");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const TABS=["Today","Lists","Packages","Ideas","Money","Calendar","Games","Home"];
-let cur=localStorage.getItem("tab")||"Today",D=[],me=null,unsub=null,err="",tagF="",listF="Groceries";
-const LISTS=["Groceries","Shopping","To-do"];
+const TABS=["Overview","Lists","Packages","Ideas","Money","Calendar","Games","Home"];
+let cur=(localStorage.getItem("tab")||"Overview").replace("Today","Overview"),D=[],me=null,unsub=null,err="",tagF="",listF="Groceries";
+const LISTS=["Groceries","Shared","Ben"];
 const T=t=>D.filter(x=>x.type===t);
 const who=()=>(me?.displayName||me?.email||"").split(" ")[0];
 function gate(msg){app.innerHTML=`<div id=gate><h1>🏠 Home</h1><p class=mu>Private. Sign in with an approved Google account.</p><button class=b id=si>Sign in with Google</button><p class=err>${esc(msg||"")}</p></div>`;$("#si").onclick=async()=>{try{await setPersistence(auth,browserLocalPersistence);await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){gate(e.message)}}}
@@ -66,7 +66,7 @@ const today=()=>new Date().toISOString().slice(0,10);
 const addBox=(t,ph)=>`<div class=add><input type=text id="in-${t}" placeholder="${ph}"><button onclick="H.addItem('${t}')">Add</button></div>`;
 const rowChk=x=>`<div class="row ${x.done?'done':''}"><input type=checkbox ${x.done?'checked':''} onchange="H.tog('${x.id}',${!!x.done})"><span class=t>${esc(x.text)}</span>${x.who?`<span class=pill>${esc(x.who)}</span>`:""}<button class=x onclick="H.del('${x.id}')">×</button></div>`;
 const V={
-Today:()=>{const ev=T("ev").filter(e=>e.date===today()).sort((a,b)=>(a.time||"").localeCompare(b.time||""));const open=T("list").filter(x=>!x.done).length;const pk=T("pkg").filter(p=>p.status!=="Delivered").length;
+Overview:()=>{const ev=T("ev").filter(e=>e.date===today()).sort((a,b)=>(a.time||"").localeCompare(b.time||""));const open=T("list").filter(x=>!x.done).length;const pk=T("pkg").filter(p=>p.status!=="Delivered").length;
  return `<div class=grid><div class=card><h2>Open list items</h2><div class=big>${open}</div></div><div class=card><h2>Packages coming</h2><div class=big>${pk}</div></div></div>
  <div class=card><h2>Today</h2>${ev.map(e=>`<div class=row><b>${esc(e.time||"all day")}</b><span class=t>${esc(e.text)}</span><span class=pill>${esc(e.who||"")}</span></div>`).join("")||"<span class=mu>Nothing shared today</span>"}</div>
  <div class=card><h2>Bills due</h2>${T("bill").filter(b=>!b.done).map(b=>`<div class=row><span class=t>${esc(b.text)}</span><span class="pill wa">${esc(b.due||"")}</span></div>`).join("")||"<span class=mu>All paid</span>"}</div>`},
