@@ -2,6 +2,8 @@
  * Namespaced localStorage helpers. Every key is stored as `rgh:<gameId>:<key>`, so games
  * never collide. All calls are safe when storage is blocked (private mode etc.).
  */
+import { touch } from './sync';
+
 const PREFIX = 'rgh';
 
 export function load<T>(gameId: string, key: string, fallback: T): T {
@@ -15,6 +17,7 @@ export function load<T>(gameId: string, key: string, fallback: T): T {
 export function save(gameId: string, key: string, value: unknown): void {
   try {
     localStorage.setItem(`${PREFIX}:${gameId}:${key}`, JSON.stringify(value));
+    touch(`${PREFIX}:${gameId}:${key}`);
   } catch {}
 }
 
