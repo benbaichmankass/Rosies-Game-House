@@ -9,12 +9,12 @@ const SHAY = 'shayon5@gmail.com';
 const NAMES: Record<string, string> = { [BEN]: 'Ben', [SHAY]: 'Shay' };
 const nameOf = (e: string) => NAMES[e] || e.split('@')[0] || '?';
 const GLYPH: Record<string, string> = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙', k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
-const RESTART_AFTER_MS = 3 * 3600 * 1000;
 
 const freshDoc = (white: string, black: string, prev?: GameDoc | null): GameDoc => ({
   ...startPos(), white, black, over: false, result: '', winner: '', from: -1, to: -1, n: 0, moves: [],
   endedAt: 0, wins: prev?.wins ?? {}, games: (prev?.games ?? 0) + (prev ? 1 : 0),
 });
+const lobbyDoc = (prev?: GameDoc | null): GameDoc => ({ ...freshDoc('', '', prev), over: true, lobby: true, games: prev?.games ?? 0 });
 const posOf = (d: GameDoc): Pos => ({ board: d.board, turn: d.turn, castle: d.castle, ep: d.ep, half: d.half });
 
 const CSS = `
@@ -35,7 +35,7 @@ export default function Chess({ onExit }: GameProps) {
   const demo = typeof location !== 'undefined' && (location.search + location.hash).includes('chess-demo');
   const [cloud, setCloud] = useState<Cloud | null>(null);
   const [me, setMe] = useState<string | null | undefined>(demo ? BEN : undefined);
-  const [doc, setDoc] = useState<GameDoc | null | undefined>(demo ? freshDoc(BEN, SHAY) : undefined);
+  const [doc, setDoc] = useState<GameDoc | null | undefined>(demo ? lobbyDoc() : undefined);
   const [msg, setMsg] = useState('');
   const [sel, setSel] = useState(-1);
   const [promo, setPromo] = useState<Move | null>(null);
@@ -59,13 +59,10 @@ export default function Chess({ onExit }: GameProps) {
     return () => { dead = true; off(); };
   }, [demo]);
 
-  // First player in creates the game; a finished game restarts a few hours later with colors swapped.
+  // The first person in creates an empty table; whoever starts a game picks their color.
   useEffect(() => {
     if (demo || !cloud || !me || doc === undefined) return;
-    if (doc === null && !msg) { void cloud.save(freshDoc(BEN, SHAY)); return; }
-    if (doc && doc.over && Date.now() - doc.endedAt > RESTART_AFTER_MS && (me === doc.white || me === doc.black)) {
-      void cloud.save(freshDoc(doc.black, doc.white, doc));
-    }
+    if (doc === null && !msg) void cloud.save(lobbyDoc());
   }, [cloud, me, doc, msg, demo]);
 
   const pos = useMemo(() => (doc ? posOf(doc) : null), [doc]);
@@ -94,6 +91,17 @@ export default function Chess({ onExit }: GameProps) {
     else void cloud?.save(next).catch((e) => setMsg(String(e.message || e)));
   }, [cloud, demo]);
 
+  const opp = me === BEN ? SHAY : me === SHAY ? BEN : '';
+  const startGame = (choice: 'w' | 'b' | 'random') => {
+    const d = docRef.current;
+    if (!me || !opp) return;
+    const c = choice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : choice;
+    const next = freshDoc(c === 'w' ? me : opp, c === 'w' ? opp : me, d ?? undefined);
+    setSel(-1); setPromo(null); setFlip(null);
+    if (demo) setDoc(next);
+    else void cloud?.save(next).catch((e) => setMsg(String(e.message || e)));
+  };
+
   const tap = (i: number) => {
     if (!doc || !pos || !myTurn || promo) return;
     const ch = pos.board[i];
@@ -119,11 +127,38 @@ export default function Chess({ onExit }: GameProps) {
       );
     if (doc === undefined) return <p className="mt-10 text-center opacity-70">{msg || 'Loading…'}</p>;
     if (!doc || !pos) return <p className="mt-10 px-6 text-center text-red-300">{msg || 'Setting up the board…'}</p>;
+    const startPanel = (
+      <div className="mt-4 text-center" data-testid="start">
+        {opp ? (
+          <>
+            <p className="mb-3 opacity-90">{doc.lobby ? `Start a game with ${nameOf(opp)}. Pick your color:` : `Play again with ${nameOf(opp)}. Pick your color:`}</p>
+            <div className="flex justify-center gap-2 flex-wrap">
+              <button className="cx-btn" onClick={() => startGame('w')}>♔ White</button>
+              <button className="cx-btn" onClick={() => startGame('b')}>♚ Black</button>
+              <button className="cx-btn" onClick={() => startGame('random')}>Random</button>
+            </div>
+          </>
+        ) : <p className="opacity-70">Only Ben and Shay can start a game.</p>}
+      </div>
+    );
+    if (doc.lobby) {
+      const tally = Object.entries(doc.wins).map(([e, n]) => `${nameOf(e)} ${n}`).join(' · ');
+      return (
+        <div className="w-full max-w-[480px] mx-auto px-4 mt-8">
+          <div className="text-6xl text-center">♞</div>
+          <p className="text-center mt-2 opacity-80">One long game, a move whenever you each have a minute.</p>
+          {tally && <p className="text-center text-sm mt-2 opacity-70">Wins: {tally}</p>}
+          {startPanel}
+          <p className="text-center text-xs opacity-60 mt-6">Signed in as {nameOf(me)} · <button className="underline" onClick={() => void cloud?.signOut()}>sign out</button></p>
+          {msg && <p className="mt-2 text-sm text-red-300 text-center">{msg}</p>}
+        </div>
+      );
+    }
     const cells = Array.from({ length: 64 }, (_, k) => (view ? 63 - k : k));
     const chk = !doc.over && inCheck(pos) ? pos.board.indexOf(pos.turn === 'w' ? 'K' : 'k') : -1;
     const targets = new Map(legal.filter((m) => m.from === sel).map((m) => [m.to, pos.board[m.to] !== '.' || m.to === pos.ep]));
     const turnName = nameOf(doc.turn === 'w' ? doc.white : doc.black);
-    const banner = doc.over ? doc.result + '. A new game starts soon.'
+    const banner = doc.over ? doc.result
       : myTurn ? (inCheck(pos) ? 'Your move (you are in check)' : 'Your move')
       : myColor ? `Waiting for ${turnName}` : `${turnName} to move (you are watching)`;
     return (
@@ -148,6 +183,7 @@ export default function Chess({ onExit }: GameProps) {
             );
           })}
         </div>
+        {doc.over && startPanel}
         {promo && (
           <div className="flex justify-center gap-2 mt-3">
             {['q', 'r', 'b', 'n'].map((q) => (

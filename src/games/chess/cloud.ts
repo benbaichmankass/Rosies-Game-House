@@ -16,7 +16,7 @@ const CFG = {
 export interface GameDoc {
   board: string; turn: 'w' | 'b'; castle: string; ep: number; half: number;
   white: string; black: string;
-  over: boolean; result: string; winner: string;
+  over: boolean; result: string; winner: string; lobby?: boolean;
   from: number; to: number; n: number; moves: string[];
   endedAt: number; wins: Record<string, number>; games: number;
 }
