@@ -19,13 +19,24 @@ export interface GameDoc {
   over: boolean; result: string; winner: string; lobby?: boolean;
   from: number; to: number; n: number; moves: string[];
   endedAt: number; wins: Record<string, number>; games: number;
+  /** When the game started or the last move was made (ms). */
+  at?: number;
+  /** Last "I'm waiting for you" nudge. */
+  ping?: { by: string; at: number; seq: number };
 }
+export type NotifyMode = 'start' | 'move' | 'delay';
+export interface Prefs { mode: NotifyMode; delayMin: number }
+export const DEFAULT_PREFS: Prefs = { mode: 'start', delayMin: 60 };
+export const prefsId = (email: string) => 'chess-prefs-' + email.toLowerCase().replace(/[^a-z0-9]/g, '_');
 export interface Cloud {
   onUser(cb: (email: string | null, name: string) => void): void;
   signIn(): Promise<void>;
   signOut(): Promise<void>;
   watch(cb: (d: GameDoc | null) => void, err: (m: string) => void): () => void;
   save(d: GameDoc): Promise<void>;
+  ping(by: string, seq: number): Promise<void>;
+  watchPrefs(email: string, cb: (p: Prefs) => void): () => void;
+  savePrefs(email: string, p: Prefs): Promise<void>;
 }
 
 const dyn = (u: string): Promise<any> => import(/* @vite-ignore */ u);
@@ -50,6 +61,9 @@ export async function connect(): Promise<Cloud> {
     signOut: () => auth.signOut(a),
     watch: (cb, err) => fs.onSnapshot(ref, (s: any) => cb(s.exists() ? (s.data() as GameDoc) : null),
       (e: any) => err(e.code === 'permission-denied' ? "This Google account isn't on the access list." : String(e.message || e))),
+    ping: (by, seq) => fs.updateDoc(ref, { ping: { by, at: Date.now(), seq } }),
+    watchPrefs: (email, cb) => fs.onSnapshot(fs.doc(db, 'items', prefsId(email)), (s: any) => cb(s.exists() ? { ...DEFAULT_PREFS, ...s.data() } : DEFAULT_PREFS), () => {}),
+    savePrefs: (email, p) => fs.setDoc(fs.doc(db, 'items', prefsId(email)), { ...p, type: 'chessprefs', text: 'Chess notification settings', by: email, ts: fs.serverTimestamp() }),
     save: (d) => fs.setDoc(ref, { ...d, type: 'chess', text: 'Chess game', by: a.currentUser?.email ?? '', ts: fs.serverTimestamp() }),
   };
 }

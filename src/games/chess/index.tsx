@@ -3,7 +3,7 @@ import type { GameProps } from '../../shared/types';
 import { ExitButton } from '../../shared/ExitButton';
 import { apply, colorOf, inCheck, legalMoves, san, startPos, status, type Move, type Pos } from './rules';
 import { Piece, type Who } from './sprites';
-import { connect, type Cloud, type GameDoc } from './cloud';
+import { connect, DEFAULT_PREFS, type Cloud, type GameDoc, type NotifyMode, type Prefs } from './cloud';
 
 const BEN = 'ben.baichmankass@gmail.com';
 const SHAY = 'shayon5@gmail.com';
@@ -13,7 +13,7 @@ const whoOf = (e: string): Who => (e === SHAY ? 'shai' : 'bentzi');
 
 const freshDoc = (white: string, black: string, prev?: GameDoc | null): GameDoc => ({
   ...startPos(), white, black, over: false, result: '', winner: '', from: -1, to: -1, n: 0, moves: [],
-  endedAt: 0, wins: prev?.wins ?? {}, games: (prev?.games ?? 0) + (prev ? 1 : 0),
+  endedAt: 0, wins: prev?.wins ?? {}, games: (prev?.games ?? 0) + (prev ? 1 : 0), at: Date.now(), ping: prev?.ping,
 });
 const lobbyDoc = (prev?: GameDoc | null): GameDoc => ({ ...freshDoc('', '', prev), over: true, lobby: true, games: prev?.games ?? 0 });
 const posOf = (d: GameDoc): Pos => ({ board: d.board, turn: d.turn, castle: d.castle, ep: d.ep, half: d.half });
@@ -41,6 +41,7 @@ export default function Chess({ onExit }: GameProps) {
   const [sel, setSel] = useState(-1);
   const [promo, setPromo] = useState<Move | null>(null);
   const [flip, setFlip] = useState<boolean | null>(null);
+  const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const docRef = useRef(doc);
   docRef.current = doc;
 
@@ -60,6 +61,14 @@ export default function Chess({ onExit }: GameProps) {
     return () => { dead = true; off(); };
   }, [demo]);
 
+  useEffect(() => {
+    if (demo || !cloud || !me) return;
+    return cloud.watchPrefs(me, setPrefs);
+  }, [cloud, me, demo]);
+  const changePrefs = (p: Prefs) => { setPrefs(p); if (demo) return; void cloud?.savePrefs(me!, p).catch((e) => setMsg(String(e.message || e))); };
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30000); return () => window.clearInterval(t); }, []);
+
   // The first person in creates an empty table; whoever starts a game picks their color.
   useEffect(() => {
     if (demo || !cloud || !me || doc === undefined) return;
@@ -77,7 +86,7 @@ export default function Chess({ onExit }: GameProps) {
     if (!d) return;
     const p = posOf(d), s = san(p, m), np = apply(p, m), st = status(np);
     const mover = nameOf(d.turn === 'w' ? d.white : d.black);
-    const next: GameDoc = { ...d, ...np, from: m.from, to: m.to, n: d.n + 1, moves: [...d.moves, s].slice(-60) };
+    const next: GameDoc = { ...d, ...np, from: m.from, to: m.to, n: d.n + 1, at: Date.now(), moves: [...d.moves, s].slice(-60) };
     if (st !== 'play') {
       next.over = true;
       next.endedAt = Date.now();
@@ -128,6 +137,21 @@ export default function Chess({ onExit }: GameProps) {
       );
     if (doc === undefined) return <p className="mt-10 text-center opacity-70">{msg || 'Loading…'}</p>;
     if (!doc || !pos) return <p className="mt-10 px-6 text-center text-red-300">{msg || 'Setting up the board…'}</p>;
+    const settings = (
+      <div className="mt-4 p-3 rounded-lg text-sm" style={{ background: '#2a2520' }} data-testid="prefs">
+        <div className="font-semibold mb-2">Tell me (through Instinct) when:</div>
+        <select className="w-full p-2 rounded" style={{ background: '#f3ead8', color: '#2a2118' }} value={prefs.mode} onChange={(e) => changePrefs({ ...prefs, mode: e.target.value as NotifyMode })}>
+          <option value="start">Only when a game starts</option>
+          <option value="move">Every move</option>
+          <option value="delay">My turn and I have not moved yet</option>
+        </select>
+        {prefs.mode === 'delay' && (
+          <label className="block mt-2">Delay: <select className="p-1 rounded" style={{ background: '#f3ead8', color: '#2a2118' }} value={prefs.delayMin} onChange={(e) => changePrefs({ ...prefs, delayMin: Number(e.target.value) })}>
+            {[15, 30, 60, 120, 240, 480, 1440].map((m) => <option key={m} value={m}>{m >= 60 ? `${m / 60} hour${m > 60 ? 's' : ''}` : `${m} minutes`}</option>)}
+          </select></label>
+        )}
+      </div>
+    );
     const startPanel = (
       <div className="mt-4 text-center" data-testid="start">
         {opp ? (
@@ -150,6 +174,7 @@ export default function Chess({ onExit }: GameProps) {
           <p className="text-center mt-2 opacity-80">One long game, a move whenever you each have a minute.</p>
           {tally && <p className="text-center text-sm mt-2 opacity-70">Wins: {tally}</p>}
           {startPanel}
+          {settings}
           <p className="text-center text-xs opacity-60 mt-6">Signed in as {nameOf(me)} · <button className="underline" onClick={() => void cloud?.signOut()}>sign out</button></p>
           {msg && <p className="mt-2 text-sm text-red-300 text-center">{msg}</p>}
         </div>
@@ -158,7 +183,8 @@ export default function Chess({ onExit }: GameProps) {
     const cells = Array.from({ length: 64 }, (_, k) => (view ? 63 - k : k));
     const chk = !doc.over && inCheck(pos) ? pos.board.indexOf(pos.turn === 'w' ? 'K' : 'k') : -1;
     const targets = new Map(legal.filter((m) => m.from === sel).map((m) => [m.to, pos.board[m.to] !== '.' || m.to === pos.ep]));
-    const turnName = nameOf(doc.turn === 'w' ? doc.white : doc.black);
+    const turnEmail = doc.turn === 'w' ? doc.white : doc.black;
+    const turnName = nameOf(turnEmail);
     const banner = doc.over ? doc.result
       : myTurn ? (inCheck(pos) ? 'Your move (you are in check)' : 'Your move')
       : myColor ? `Waiting for ${turnName}` : `${turnName} to move (you are watching)`;
@@ -185,6 +211,18 @@ export default function Chess({ onExit }: GameProps) {
           })}
         </div>
         {doc.over && startPanel}
+        {!doc.over && myColor && !myTurn && (() => {
+          const mine = doc.ping && doc.ping.by === me ? doc.ping : null;
+          const wait = mine ? Math.max(0, Math.ceil((10 * 60000 - (now - mine.at)) / 60000)) : 0;
+          return (
+            <div className="mt-3 text-center">
+              <button className="cx-btn" disabled={wait > 0} style={wait > 0 ? { opacity: 0.5 } : undefined} onClick={() => void cloud?.ping(me!, (doc.ping?.seq ?? 0) + 1).catch((e) => setMsg(String(e.message || e)))}>
+                Ping {nameOf(turnEmail)}
+              </button>
+              <div className="text-xs opacity-70 mt-1">{wait > 0 ? `Pinged. You can ping again in ${wait} min.` : "Nudge them: \"I'm waiting for you\""}</div>
+            </div>
+          );
+        })()}
         {promo && (
           <div className="flex justify-center gap-2 mt-3">
             {['q', 'r', 'b', 'n'].map((q) => (
@@ -194,6 +232,7 @@ export default function Chess({ onExit }: GameProps) {
             ))}
           </div>
         )}
+        {settings}
         <div className="flex justify-between items-center mt-3 text-sm">
           <button className="cx-btn" onClick={() => setFlip(!view)}>Flip board</button>
           <span className="opacity-70">Signed in as {nameOf(me)} · <button className="underline" onClick={() => void cloud?.signOut()}>sign out</button></span>
