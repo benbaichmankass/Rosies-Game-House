@@ -108,7 +108,7 @@ export default function Chess({ onExit }: GameProps) {
   };
 
   const body = () => {
-    if (me === undefined || doc === undefined) return <p className="mt-10 text-center opacity-70">{msg || 'Loading…'}</p>;
+    if (me === undefined) return <p className="mt-10 text-center opacity-70">{msg || 'Loading…'}</p>;
     if (me === null)
       return (
         <div className="mt-10 text-center px-6">
@@ -117,6 +117,7 @@ export default function Chess({ onExit }: GameProps) {
           <p className="mt-3 text-sm text-red-300">{msg}</p>
         </div>
       );
+    if (doc === undefined) return <p className="mt-10 text-center opacity-70">{msg || 'Loading…'}</p>;
     if (!doc || !pos) return <p className="mt-10 px-6 text-center text-red-300">{msg || 'Setting up the board…'}</p>;
     const cells = Array.from({ length: 64 }, (_, k) => (view ? 63 - k : k));
     const chk = !doc.over && inCheck(pos) ? pos.board.indexOf(pos.turn === 'w' ? 'K' : 'k') : -1;
