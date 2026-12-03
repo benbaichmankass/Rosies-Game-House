@@ -36,7 +36,8 @@ export async function connect(): Promise<Cloud> {
     dyn(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`),
     dyn(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`),
   ]);
-  const fb = app.initializeApp(CFG, 'chess');
+  // The default app, like the dashboard, so both share one persisted sign-in.
+  const fb = app.getApps().length ? app.getApp() : app.initializeApp(CFG);
   const a = auth.getAuth(fb);
   const db = fs.getFirestore(fb);
   const ref = fs.doc(db, 'items', 'chess-main');
