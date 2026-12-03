@@ -1927,13 +1927,13 @@ export const SLOT_H = ITEM_H;
  * A falling pickup, centred on (x, y), about 18×22 units. `t` drives a gentle sway; `halo` adds the
  * soft glow that marks it as something to catch.
  */
-export function drawPickup(c: C, kind: 'lemon' | 'tahini' | 'coffee' | 'tabasco', x: number, y: number, t: number, halo = true) {
+export function drawPickup(c: C, kind: 'lemon' | 'tahini' | 'coffee' | 'tabasco' | 'fridge', x: number, y: number, t: number, halo = true) {
   c.save();
   c.translate(x, y);
   if (halo) {
     const pulse = 1 + Math.sin(t * 7) * 0.08;
     const glowCol =
-      kind === 'tabasco' ? '255,90,40' : kind === 'coffee' ? '240,210,170' : kind === 'tahini' ? '235,205,150' : '255,230,90';
+      kind === 'fridge' ? '150,215,255' : kind === 'tabasco' ? '255,90,40' : kind === 'coffee' ? '240,210,170' : kind === 'tahini' ? '235,205,150' : '255,230,90';
     const g = c.createRadialGradient(0, 0, 3, 0, 0, 17 * pulse);
     g.addColorStop(0, `rgba(${glowCol},0.55)`);
     g.addColorStop(1, `rgba(${glowCol},0)`);
@@ -2061,8 +2061,103 @@ export function drawPickup(c: C, kind: 'lemon' | 'tahini' | 'coffee' | 'tabasco'
       c.fillRect(-1.2, -12.2, 0.9, 3);
       break;
     }
+    case 'fridge': {
+      // Milk carton with a gable top, blue band and a little cow-spot label.
+      c.fillStyle = '#f4f8fb';
+      c.beginPath();
+      c.moveTo(-6.5, -4);
+      c.lineTo(6.5, -4);
+      c.lineTo(6.5, 11);
+      c.lineTo(-6.5, 11);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#bcd9ee';
+      c.beginPath();
+      c.moveTo(-6.5, -4);
+      c.lineTo(-3.5, -10);
+      c.lineTo(3.5, -10);
+      c.lineTo(6.5, -4);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#3d8fd1';
+      c.fillRect(-6.5, 1, 13, 5);
+      c.fillStyle = '#241a14';
+      c.beginPath();
+      c.ellipse(-2, 8.2, 1.7, 1.2, 0, 0, Math.PI * 2);
+      c.ellipse(2.5, 8.8, 1.2, 1, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.7)';
+      c.fillRect(-5.3, -3, 1.4, 6);
+      break;
+    }
   }
   c.restore();
+}
+
+/** One egg for the fridge mini game (centred on x, y, about 16 x 20). */
+export function drawEgg(c: C, x: number, y: number, rot: number) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.lineWidth = 1;
+  c.strokeStyle = PAL.ink;
+  c.fillStyle = '#f7ecd6';
+  c.beginPath();
+  c.moveTo(0, -10);
+  c.bezierCurveTo(7.5, -9, 8.5, 2, 6, 6);
+  c.bezierCurveTo(4, 10, -4, 10, -6, 6);
+  c.bezierCurveTo(-8.5, 2, -7.5, -9, 0, -10);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.fillStyle = 'rgba(255,255,255,0.8)';
+  c.beginPath();
+  c.ellipse(-2.6, -3.5, 1.4, 3, 0.3, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = 'rgba(190,150,100,0.35)';
+  c.beginPath();
+  c.ellipse(2.2, 4.5, 3, 2.2, 0, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+}
+
+/** The inside of the fridge: cool white back wall, glass shelves with a few jars, light from the top. */
+export function drawFridgeScene(c: C, W: number, H: number, t: number) {
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#f1fbff');
+  g.addColorStop(1, '#cfe8f3');
+  c.fillStyle = g;
+  c.fillRect(0, 0, W, H);
+  // Side walls and ribs.
+  c.fillStyle = 'rgba(120,170,195,0.35)';
+  c.fillRect(0, 0, 10, H);
+  c.fillRect(W - 10, 0, 10, H);
+  // Glass shelves with jars (static decoration behind the falling eggs).
+  const shelves = 5;
+  for (let i = 1; i <= shelves; i++) {
+    const y = (H - 150) * (i / (shelves + 0.6)) + 40;
+    c.fillStyle = 'rgba(170,215,235,0.8)';
+    c.fillRect(10, y, W - 20, 5);
+    c.fillStyle = 'rgba(255,255,255,0.8)';
+    c.fillRect(10, y, W - 20, 1.5);
+    const jars = ['#e0605a', '#f2c14e', '#7fb35a', '#a98bd0', '#f09a58'];
+    for (let j = 0; j < 4; j++) {
+      const jx = 30 + ((j * 83 + i * 37) % (W - 70));
+      const jh = 18 + ((i * 7 + j * 11) % 14);
+      c.fillStyle = jars[(i + j) % jars.length];
+      c.globalAlpha = 0.35;
+      c.fillRect(jx, y - jh, 16, jh);
+      c.globalAlpha = 1;
+    }
+  }
+  // Soft pulsing light from the top.
+  const l = c.createRadialGradient(W / 2, 0, 10, W / 2, 0, H * 0.7);
+  l.addColorStop(0, `rgba(255,255,255,${0.55 + Math.sin(t * 3) * 0.05})`);
+  l.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = l;
+  c.fillRect(0, 0, W, H);
 }
 
 /**

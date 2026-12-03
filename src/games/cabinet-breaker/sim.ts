@@ -33,7 +33,7 @@ export type CritterKind = keyof typeof CRITTERS;
 
 /* ---------------------------------------------------------------- pickups */
 
-export type PickupKind = 'lemon' | 'tahini' | 'coffee' | 'tabasco';
+export type PickupKind = 'lemon' | 'tahini' | 'coffee' | 'tabasco' | 'fridge';
 
 /**
  * Drop chance per smashed item, by kind (≈ one pickup every 5 smashes in total; the fireball is rarest).
@@ -45,7 +45,32 @@ export const PICKUPS: Record<PickupKind, { chance: number; points: number }> = {
   tahini: { chance: 0.05, points: 50 },
   coffee: { chance: 0.05, points: 50 },
   tabasco: { chance: 0.025, points: 100 },
+  /** Milk carton: opens the fridge mini game (its points come from the eggs you catch). */
+  fridge: { chance: 0.03, points: 0 },
 };
+
+/** Fridge mini game: seconds it lasts, points per egg caught. */
+export const BONUS_TIME = 30;
+export const EGG_POINTS = 100;
+export const EGG_W = 16;
+export const EGG_H = 20;
+
+export interface BonusEgg {
+  id: number;
+  x: number;
+  y: number;
+  vy: number;
+  rot: number;
+}
+
+export interface Bonus {
+  /** Seconds played so far. */
+  t: number;
+  eggs: BonusEgg[];
+  caught: number;
+  points: number;
+  spawnIn: number;
+}
 export const PICKUP_W = 18;
 export const PICKUP_H = 22;
 /** Effect lengths in seconds (catching again refreshes the timer; it never stacks past this). */
@@ -109,6 +134,11 @@ export type SimEvent =
   | { type: 'pickupMiss'; pickup: Pickup }
   | { type: 'ballLost'; ball: Ball; left: number }
   | { type: 'lost'; livesLeft: number }
+  | { type: 'lifeUp'; lives: number }
+  | { type: 'bonusStart' }
+  | { type: 'bonusCatch'; x: number; y: number; points: number }
+  | { type: 'bonusMiss'; x: number }
+  | { type: 'bonusEnd'; caught: number; points: number }
   | { type: 'clear'; bonus: number };
 
 export interface Sim {
@@ -122,6 +152,8 @@ export interface Sim {
   critter: Critter | null;
   critterTimer: number;
   pickups: Pickup[];
+  /** Fridge mini game in progress (the rest of the game is frozen while it runs). */
+  bonus: Bonus | null;
   /** Seconds left on each effect (0 = off). */
   effects: Record<EffectKind, number>;
   score: number;
@@ -190,6 +222,7 @@ export function createSim(H: number, rng: () => number = Math.random): Sim {
     critter: null,
     critterTimer: 0,
     pickups: [],
+    bonus: null,
     effects: { slow: 0, fast: 0, fire: 0 },
     score: 0,
     lives: START_LIVES,
@@ -209,6 +242,7 @@ export function startLevel(sim: Sim, level: number) {
   sim.paddle.w = paddleWidth(level);
   sim.paddle.x = clampPaddleX(sim.paddle.x, sim.paddle.w);
   sim.cleared = false;
+  sim.bonus = null;
   sim.critter = null;
   sim.critterTimer = 7 + sim.rng() * 6;
   resetBall(sim);
@@ -322,7 +356,14 @@ export function spawnPickup(sim: Sim, kind: PickupKind, x: number, y: number, ev
 export function applyPickup(sim: Sim, kind: PickupKind, events: SimEvent[] = []) {
   switch (kind) {
     case 'lemon': {
-      if (sim.balls.length >= MAX_BALLS) break;
+      if (sim.balls.length >= MAX_BALLS) {
+        // Already at the most lemons on the board: an extra one refills a lemon you lost instead.
+        if (sim.lives < START_LIVES) {
+          sim.lives++;
+          events.push({ type: 'lifeUp', lives: sim.lives });
+        }
+        break;
+      }
       const p = sim.paddle;
       const a = (sim.rng() - 0.5) * 1.0;
       const sp = effectiveSpeed(sim);
@@ -340,6 +381,9 @@ export function applyPickup(sim: Sim, kind: PickupKind, events: SimEvent[] = [])
       if (isStuck(sim)) launch(sim);
       break;
     }
+    case 'fridge':
+      startBonus(sim, events);
+      break;
     case 'tahini':
       sim.effects.slow = EFFECT_TIME.slow;
       sim.effects.fast = 0;
@@ -353,6 +397,51 @@ export function applyPickup(sim: Sim, kind: PickupKind, events: SimEvent[] = [])
       break;
   }
   return events;
+}
+
+/** Start the fridge mini game: everything else freezes, eggs fall, you catch as many as you can. */
+export function startBonus(sim: Sim, events: SimEvent[] = []) {
+  sim.bonus = { t: 0, eggs: [], caught: 0, points: 0, spawnIn: 0.5 };
+  events.push({ type: 'bonusStart' });
+}
+
+/** One tick of the fridge mini game. Eggs fall faster the longer it runs; one egg type only. */
+export function stepBonus(sim: Sim, dt: number, events: SimEvent[]) {
+  const b = sim.bonus;
+  if (!b) return;
+  const p = sim.paddle;
+  b.t += dt;
+  b.spawnIn -= dt;
+  if (b.spawnIn <= 0 && b.t < BONUS_TIME - 1.2) {
+    const x = EGG_W + sim.rng() * (BOARD_W - EGG_W * 2);
+    b.eggs.push({ id: sim.nextId++, x, y: -EGG_H, vy: 120 + b.t * 4, rot: (sim.rng() - 0.5) * 0.6 });
+    b.spawnIn = Math.max(0.3, 0.75 - b.t * 0.012) * (0.7 + sim.rng() * 0.6);
+  }
+  b.eggs = b.eggs.filter((e) => {
+    e.vy = Math.min(380, e.vy + 140 * dt);
+    e.y += e.vy * dt;
+    if (
+      e.y + EGG_H / 2 >= p.y &&
+      e.y - EGG_H / 2 <= p.y + p.h &&
+      e.x + EGG_W / 2 >= p.x - p.w / 2 &&
+      e.x - EGG_W / 2 <= p.x + p.w / 2
+    ) {
+      b.caught++;
+      b.points += EGG_POINTS;
+      sim.score += EGG_POINTS;
+      events.push({ type: 'bonusCatch', x: e.x, y: p.y, points: EGG_POINTS });
+      return false;
+    }
+    if (e.y - EGG_H / 2 > p.y + p.h + 18) {
+      events.push({ type: 'bonusMiss', x: e.x });
+      return false;
+    }
+    return true;
+  });
+  if (b.t >= BONUS_TIME && b.eggs.length === 0) {
+    sim.bonus = null;
+    events.push({ type: 'bonusEnd', caught: b.caught, points: b.points });
+  }
 }
 
 function updatePickups(sim: Sim, dt: number, events: SimEvent[]) {
@@ -546,6 +635,11 @@ export function step(sim: Sim, dt: number, paddleTarget: number | null): SimEven
   const prevX = p.x;
   if (paddleTarget !== null) p.x = clampPaddleX(paddleTarget, p.w);
   p.vx = dt > 0 ? (p.x - prevX) / dt : 0;
+
+  if (sim.bonus) {
+    stepBonus(sim, dt, events);
+    return events;
+  }
 
   if (isStuck(sim)) {
     placeStuckBall(sim);

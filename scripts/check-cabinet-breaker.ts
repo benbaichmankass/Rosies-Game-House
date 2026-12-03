@@ -22,6 +22,9 @@ import {
 import {
   applyPickup,
   BALL_R,
+  BONUS_TIME,
+  EGG_POINTS,
+  START_LIVES,
   createSim,
   EFFECT_TIME,
   effectiveSpeed,
@@ -198,6 +201,57 @@ if (caught + missed < 20) fail('almost no pickups dropped during auto-play');
   for (let i = 0; i < 10; i++) applyPickup(sim, 'lemon');
   if (sim.balls.length !== MAX_BALLS) fail(`lemons should cap at ${MAX_BALLS}, got ${sim.balls.length}`);
   console.log(`multi-lemon: extra lemon caught, spare lost for free, last lost costs a life, capped at ${MAX_BALLS}`);
+}
+
+/* ------------------------------------------------------------ lemon refill at the cap */
+{
+  const sim = createSim(700, mulberry32(21));
+  startLevel(sim, 0);
+  launch(sim);
+  for (let i = 0; i < 10; i++) applyPickup(sim, 'lemon');
+  if (sim.balls.length !== MAX_BALLS) fail('should be at the lemon cap');
+  sim.lives = START_LIVES - 2;
+  const evs = applyPickup(sim, 'lemon');
+  if (sim.lives !== START_LIVES - 1 || sim.balls.length !== MAX_BALLS) fail('a lemon caught at the cap should refill one lost life');
+  if (!evs.some((e) => e.type === 'lifeUp')) fail('refill should emit a lifeUp event');
+  applyPickup(sim, 'lemon');
+  applyPickup(sim, 'lemon');
+  applyPickup(sim, 'lemon');
+  if (sim.lives !== START_LIVES) fail(`lives should refill up to ${START_LIVES}, got ${sim.lives}`);
+  if (sim.balls.length !== MAX_BALLS) fail('lemons on the board must stay at the cap');
+  console.log(`lemon refill: at ${MAX_BALLS} on the board an extra lemon refills a lost life, never above ${START_LIVES}`);
+}
+
+/* ------------------------------------------------------------ fridge mini game */
+{
+  const sim = createSim(700, mulberry32(33));
+  startLevel(sim, 0);
+  launch(sim);
+  const ball = sim.balls[0];
+  const frozen = { x: ball.x, y: ball.y };
+  const score0 = sim.score;
+  const evs = applyPickup(sim, 'fridge');
+  if (!sim.bonus || !evs.some((e) => e.type === 'bonusStart')) fail('catching the fridge item should start the mini game');
+  let caught = 0;
+  let ended = false;
+  let t = 0;
+  while (sim.bonus && t < 60) {
+    const egg = sim.bonus.eggs.reduce<{ x: number; y: number } | null>((best, e) => (!best || e.y > best.y ? e : best), null);
+    for (const e of step(sim, DT, egg ? egg.x : sim.paddle.x)) {
+      if (e.type === 'bonusCatch') caught++;
+      if (e.type === 'bonusEnd') {
+        ended = true;
+        if (e.caught !== caught || e.points !== caught * EGG_POINTS) fail('bonus end totals should match the catches');
+      }
+    }
+    t += DT;
+  }
+  if (!ended || sim.bonus) fail('the fridge mini game should end by itself');
+  if (t > BONUS_TIME + 6) fail(`fridge mini game ran too long: ${t.toFixed(1)}s`);
+  if (caught < 5) fail(`an auto paddle should catch plenty of eggs, got ${caught}`);
+  if (sim.score !== score0 + caught * EGG_POINTS) fail('mini game points should be added to the total score');
+  if (sim.balls[0].x !== frozen.x || sim.balls[0].y !== frozen.y) fail('the board should freeze while the mini game runs');
+  console.log(`fridge mini game: ${caught} eggs caught in ${t.toFixed(1)}s, points added to the score, board frozen meanwhile`);
 }
 
 /* ------------------------------------------------------------ tahini / coffee */

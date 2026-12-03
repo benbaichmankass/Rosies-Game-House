@@ -5,6 +5,7 @@
 import { BOARD_MAX_H, BOARD_MIN_H, BOARD_W, CABINET_BOTTOM, levelDef, plankY, type Brick, type ItemKind } from './levels';
 import {
   BALL_R,
+  BONUS_TIME,
   createSim,
   EFFECT_TIME,
   isStuck,
@@ -19,7 +20,7 @@ import {
   type Sim,
   type SimEvent,
 } from './sim';
-import { counterTop, drawBackground, drawBall, drawPickup, drawCritter, drawItem, drawPaddle, drawSplat, drawSlime, itemColors, PAL, SLOT_H, SLOT_W } from './art';
+import { counterTop, drawBackground, drawBall, drawEgg, drawFridgeScene, drawPickup, drawCritter, drawItem, drawPaddle, drawSplat, drawSlime, itemColors, PAL, SLOT_H, SLOT_W } from './art';
 import { Sfx } from './audio';
 
 export interface Hud {
@@ -369,6 +370,44 @@ export class Engine {
       case 'pickupMiss':
         this.onMiss(e.pickup);
         break;
+      case 'lifeUp':
+        this.sfx.pickup('lemon');
+        this.pushHud();
+        this.popup(BOARD_W / 2, this.sim.paddle.y - 50, 'LEMON REFILLED!', '#ffd23f', true);
+        break;
+      case 'bonusStart':
+        this.trails.clear();
+        this.showBanner('FRIDGE RAID!', 'Catch the eggs! 30 seconds', 2);
+        break;
+      case 'bonusCatch':
+        this.sfx.egg();
+        this.squash = 0.6;
+        this.popup(Math.max(30, Math.min(BOARD_W - 30, e.x)), this.sim.paddle.y - 24, `+${e.points}`, '#fff3a0', false);
+        for (let i = 0; i < 5; i++) this.spark(e.x, e.y, this.rand(-120, 120), this.rand(-200, -40), i % 2 ? '#fff3a0' : '#ffffff');
+        break;
+      case 'bonusMiss':
+        this.sfx.splat('lemon');
+        for (let i = 0; i < 8; i++) {
+          this.particles.push({
+            x: e.x + this.rand(-5, 5),
+            y: counterTop(this.H) - 2,
+            vx: this.rand(-90, 90),
+            vy: this.rand(-160, -30),
+            rot: this.rand(0, 6),
+            vr: this.rand(-8, 8),
+            life: this.rand(0.3, 0.6),
+            max: 0.6,
+            size: this.rand(1.4, 2.6),
+            color: i % 2 ? '#f7ecd6' : '#f2b92a',
+            shape: 'goo',
+          });
+        }
+        break;
+      case 'bonusEnd':
+        this.sfx.bonusEnd();
+        this.popup(BOARD_W / 2, this.sim.paddle.y - 60, `FRIDGE: ${e.caught} EGGS +${e.points}`, '#8fd0ee', true);
+        this.showBanner('Back to the cabinets', `${e.caught} eggs caught`, 1.4);
+        break;
       case 'ballLost':
         this.sfx.plop();
         this.trails.delete(e.ball.id);
@@ -642,6 +681,7 @@ export class Engine {
     c.clip();
     for (const q of s.pickups) drawPickup(c, q.kind, q.x, q.y, q.t);
     if (!s.over) for (const b of s.balls) this.drawLemon(c, b.id, b.x, b.y, b.vx, b.vy);
+    if (s.bonus) this.drawBonus(c, s.bonus);
 
     // Particles.
     for (const q of this.particles) {
@@ -736,7 +776,7 @@ export class Engine {
       c.fillText(this.bannerSub, BOARD_W / 2, mid + 10);
       c.globalAlpha = 1;
     }
-    if (this.running && isStuck(s) && !s.over && !s.cleared && !this.paused) {
+    if (this.running && !s.bonus && isStuck(s) && !s.over && !s.cleared && !this.paused) {
       c.globalAlpha = 0.6 + 0.4 * Math.sin(this.time * 5);
       c.font = `600 13px ${FONT}`;
       c.lineWidth = 2.5;
@@ -868,6 +908,31 @@ export class Engine {
     }
   }
 
+  /** The fridge mini game: opaque fridge interior over the board, falling eggs, a timer bar and the paddle on top. */
+  private drawBonus(c: CanvasRenderingContext2D, b: NonNullable<Sim['bonus']>) {
+    const s = this.sim;
+    const h = counterTop(this.H) + 2;
+    drawFridgeScene(c, BOARD_W, h, this.time);
+    for (const e of b.eggs) drawEgg(c, e.x, e.y, e.rot + Math.sin(this.time * 6 + e.id) * 0.15);
+    const p = s.paddle;
+    drawPaddle(c, p.x, p.y, p.w, p.h, this.squash, 0);
+    // Timer bar and egg count.
+    const left = Math.max(0, 1 - b.t / BONUS_TIME);
+    c.fillStyle = 'rgba(36,26,20,0.75)';
+    c.fillRect(14, 12, BOARD_W - 28, 12);
+    c.fillStyle = left < 0.25 ? '#e0605a' : '#7fd3f7';
+    c.fillRect(16, 14, (BOARD_W - 32) * left, 8);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = `700 16px ${FONT}`;
+    c.lineWidth = 4;
+    c.strokeStyle = PAL.ink;
+    c.fillStyle = '#ffffff';
+    const label = `EGGS ${b.caught}  ·  ${Math.ceil(Math.max(0, BONUS_TIME - b.t))}s`;
+    c.strokeText(label, BOARD_W / 2, 84);
+    c.fillText(label, BOARD_W / 2, 84);
+  }
+
   private onCatch(q: Pickup, points: number) {
     const s = this.sim;
     const labels: Record<PickupKind, [string, string]> = {
@@ -875,6 +940,7 @@ export class Engine {
       tahini: ['TAHINI: SLOW', '#e0bf8a'],
       coffee: ['COFFEE RUSH x2', '#f0d9b5'],
       tabasco: ['FIREBALL!', '#ff6a2a'],
+      fridge: ['FRIDGE RAID!', '#8fd0ee'],
     };
     const [txt, col] = labels[q.kind];
     this.sfx.pickup(q.kind);
@@ -893,6 +959,7 @@ export class Engine {
       tahini: ['#d9b27c', '#c79a5e', 'rgba(220,238,245,0.9)'],
       coffee: ['#5a3420', '#7a4a2a', '#ffffff'],
       tabasco: ['#d0201a', '#ff4a2a', 'rgba(220,238,245,0.9)'],
+      fridge: ['#f4f8fb', '#bcd9ee', '#3d8fd1'],
     };
     const cols = goo[q.kind];
     for (let i = 0; i < 14; i++) {
