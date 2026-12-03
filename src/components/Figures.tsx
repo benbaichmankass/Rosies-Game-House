@@ -583,3 +583,18 @@ export const POSE_PAD = 12;
 export function poseViewBox(pose: Pose) {
   return { x: -POSE_PAD, y: -POSE_PAD, w: pose.width * S + POSE_PAD * 2, h: pose.height * S + POSE_PAD * 2 };
 }
+
+/** Just the animated head of Bentzi, Shai or Rosie (same faces and clock as the sleepers), for chess pieces. */
+export function CharacterHead({ who, phase = 0 }: { who: Who | 'rosie'; phase?: number }) {
+  const t = useClock(true);
+  const breath = Math.sin((t / 4.2 + phase) * Math.PI * 2);
+  const snore = (breath + 1) / 2;
+  const ear = pulse(t, 6.5, 2 + phase * 3, 0.5);
+  return (
+    <svg viewBox="-46 -52 92 92" width="100%" height="100%" style={{ display: 'block' }}>
+      <g transform={`rotate(${Math.sin(t * 0.9 + phase * 7) * 3}) scale(${1 + breath * 0.02})`}>
+        {who === 'boyfriend' ? <BentziFace look={LOOKS.boyfriend} snore={snore} /> : who === 'girlfriend' ? <ShaiFace look={LOOKS.girlfriend} snore={snore} /> : <g transform="translate(0 -6) rotate(180)"><RosieFace ear={ear} /></g>}
+      </g>
+    </svg>
+  );
+}
