@@ -35,6 +35,8 @@ export interface Cloud {
   watch(cb: (d: GameDoc | null) => void, err: (m: string) => void): () => void;
   save(d: GameDoc): Promise<void>;
   ping(by: string, seq: number): Promise<void>;
+  /** Writes the small public events doc (first names, event type, timestamps only; no board, no emails). */
+  announce(patch: Record<string, unknown>): Promise<void>;
   watchPrefs(email: string, cb: (p: Prefs) => void): () => void;
   savePrefs(email: string, p: Prefs): Promise<void>;
 }
@@ -61,6 +63,7 @@ export async function connect(): Promise<Cloud> {
     signOut: () => auth.signOut(a),
     watch: (cb, err) => fs.onSnapshot(ref, (s: any) => cb(s.exists() ? (s.data() as GameDoc) : null),
       (e: any) => err(e.code === 'permission-denied' ? "This Google account isn't on the access list." : String(e.message || e))),
+    announce: (patch) => fs.setDoc(fs.doc(db, 'items', 'chess-events'), { type: 'chessevents', text: 'Chess events', ...patch }, { merge: true }),
     ping: (by, seq) => fs.updateDoc(ref, { ping: { by, at: Date.now(), seq } }),
     watchPrefs: (email, cb) => fs.onSnapshot(fs.doc(db, 'items', prefsId(email)), (s: any) => cb(s.exists() ? { ...DEFAULT_PREFS, ...s.data() } : DEFAULT_PREFS), () => {}),
     savePrefs: (email, p) => fs.setDoc(fs.doc(db, 'items', prefsId(email)), { ...p, type: 'chessprefs', text: 'Chess notification settings', by: email, ts: fs.serverTimestamp() }),
