@@ -178,8 +178,13 @@ export class Sfx {
   }
 
   /** Catching a pickup. */
-  pickup(kind: 'lemon' | 'tahini' | 'coffee' | 'tabasco') {
+  pickup(kind: 'lemon' | 'tahini' | 'coffee' | 'tabasco' | 'fridge') {
     switch (kind) {
+      case 'fridge':
+        // Fridge door: low thunk, then a little rising chime.
+        this.tone(140, 0.18, 0.25, 'sine', 0, 70);
+        [523, 659, 784].forEach((f, i) => this.tone(f, 0.14, 0.12, 'triangle', 0.12 + i * 0.07));
+        break;
       case 'lemon':
         [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.16, 0.14, 'triangle', i * 0.06));
         break;
@@ -201,7 +206,17 @@ export class Sfx {
   }
 
   /** A missed pickup smashes or splats on the counter. */
-  splat(kind: 'lemon' | 'tahini' | 'coffee' | 'tabasco') {
+  /** An egg caught in the fridge mini game. */
+  egg() {
+    this.tone(880, 0.07, 0.12, 'triangle', 0, 1320);
+  }
+
+  /** Fridge mini game over. */
+  bonusEnd() {
+    [659, 784, 988, 1319].forEach((f, i) => this.tone(f, 0.16, 0.14, 'triangle', i * 0.07));
+  }
+
+  splat(kind: 'lemon' | 'tahini' | 'coffee' | 'tabasco' | 'fridge') {
     if (kind === 'lemon' || kind === 'coffee') {
       this.burst(0.14, 0.5, 'lowpass', 700, 3);
       this.tone(160, 0.1, 0.15, 'sine', 0, 80);
