@@ -420,6 +420,7 @@ export class Engine {
         const c = e.critter;
         const roach = c.kind === 'roach';
         this.sfx.squish(roach);
+        if (!roach) this.sfx.slug();
         this.shake = Math.max(this.shake, roach ? 5 : 3.5);
         this.hitStop = 0.07;
         for (let i = 0; i < 16; i++) {

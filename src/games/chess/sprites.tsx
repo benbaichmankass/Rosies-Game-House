@@ -1,4 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import type { Ent, Layout } from '../hose-shooter/logic';
+import { drawBunny, drawChicken, drawTurtle } from '../hose-shooter/actors';
+import { blob, limb, noShadow, paperShadow, poly, eyes, type Ctx } from '../hose-shooter/paper';
 import { CHARACTERS } from '../../shared/characters';
 
 /**
@@ -138,7 +141,7 @@ function Person({ who }: { who: Who }) {
   );
 }
 
-export function Piece({ ch, who, size = '86%' }: { ch: string; who: Who; size?: string }) {
+export function PieceSvg({ ch, who, size = '86%' }: { ch: string; who: Who; size?: string }) {
   const side = ch === ch.toUpperCase() ? 'w' : 'b';
   const t = ch.toLowerCase();
   const s = SIDE[side];
@@ -154,5 +157,93 @@ export function Piece({ ch, who, size = '86%' }: { ch: string; who: Who; size?: 
         {t === 'k' && <Person who={who} />}
       </g>
     </svg>
+  );
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// Animated pieces. The animals are the hose game's own cut-paper drawings (actors.ts), the king and
+// queen are the Bed Puzzle photos of Ben, Shay and Rosie. Only the hedgehog is new (hose game has none).
+
+function drawHedgehog(ctx: Ctx, t: number, seed: number, px: number) {
+  ctx.save();
+  ctx.translate(48, 82);
+  ctx.scale(1.15, 1.15);
+  paperShadow(ctx, px, 1);
+  const wob = Math.sin(t * 7) * 0.6;
+  for (let i = 0; i < 9; i++) {
+    const a = Math.PI + (i / 8) * Math.PI * 0.95 - 0.1;
+    const cx = Math.cos(a) * 20 - 3, cy = -16 + Math.sin(a) * 20;
+    poly(ctx, [cx - 5, cy + 4, cx + Math.cos(a) * 9 + wob * (i % 2 ? 1 : -1), cy + Math.sin(a) * 9, cx + 5, cy + 4], '#4a3322', seed + i, 0.5);
+  }
+  blob(ctx, -3, -14, 22, 15, '#5b422b', seed + 20, 0.05);
+  blob(ctx, 14, -9, 13, 9.5, '#e8c9a0', seed + 21, 0.05);
+  blob(ctx, 25, -8.5, 3, 2.6, '#2a1a12', seed + 22, 0.05);
+  blob(ctx, 6, -22, 4, 5, '#d9b085', seed + 23, 0.05);
+  limb(ctx, [8, -3, 8 + Math.sin(t * 9) * 2, 0], 4, '#d9b085');
+  limb(ctx, [-12, -3, -12 - Math.sin(t * 9) * 2, 0], 4, '#d9b085');
+  noShadow(ctx);
+  eyes(ctx, 17, -14, 2.8, seed + 24, 0.6, 0);
+  ctx.restore();
+}
+
+function entFor(kind: 'bunny' | 'turtle' | 'chicken', side: 'w' | 'b', t: number): Ent {
+  return {
+    id: side === 'w' ? 3 : 5, kind, variant: side === 'w' ? 0 : 2, path: [], seg: 0, u: 0, rest: 0, speed: 0,
+    x: 48, y: 84, s: kind === 'chicken' ? 0.95 : kind === 'bunny' ? 1.25 : 1.35, zone: 'wall', dir: side === 'w' ? 1 : -1,
+    pose: 'run', state: 'move', stateT: 0, age: t, wet: 0, lift: kind === 'chicken' ? 1 : 0, dist: t * 28, shout: '',
+  } as unknown as Ent;
+}
+
+const tickers = new Set<(t: number) => void>();
+let timer = 0;
+function subscribe(fn: (t: number) => void) {
+  tickers.add(fn);
+  if (!timer) timer = window.setInterval(() => { const t = performance.now() / 1000; tickers.forEach((f) => f(t)); }, 90);
+  return () => { tickers.delete(fn); if (!tickers.size) { window.clearInterval(timer); timer = 0; } };
+}
+
+function AnimalCanvas({ t: kind, side, idx }: { t: string; side: 'w' | 'b'; idx: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = 96 * dpr; cv.height = 96 * dpr;
+    const ctx = cv.getContext('2d')!;
+    return subscribe((now) => {
+      const t = now + idx * 0.37;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, 96, 96);
+      if (kind === 'p') { drawHedgehog(ctx, t, idx + 1, dpr); return; }
+      const L = { wallTop: 84 } as unknown as Layout;
+      if (kind === 'n') drawChicken(ctx, entFor('chicken', side, t), t, dpr, L);
+      else if (kind === 'b') drawBunny(ctx, entFor('bunny', side, t), t, dpr);
+      else drawTurtle(ctx, entFor('turtle', side, t), t, dpr);
+    });
+  }, [kind, side, idx]);
+  return <canvas ref={ref} data-sprite={kind} style={{ width: '100%', height: '100%', display: 'block' }} />;
+}
+
+const PHOTO: Record<string, string> = { bentzi: 'assets/avatars/bentzi.jpg', shai: 'assets/avatars/shai.jpg', rosie: 'assets/avatars/rosie.jpg' };
+
+export function Piece({ ch, who, size = '86%', idx = 0 }: { ch: string; who: Who; size?: string; idx?: number }) {
+  const side = ch === ch.toUpperCase() ? 'w' : 'b';
+  const t = ch.toLowerCase();
+  const s = SIDE[side];
+  const photo = t === 'k' ? PHOTO[who] : t === 'q' ? PHOTO.rosie : null;
+  return (
+    <div data-piece={ch} aria-label={`${side === 'w' ? 'white' : 'black'} ${t}`}
+      style={{ width: size, height: size, borderRadius: '50%', background: s.fill, boxShadow: `0 0 0 2.5px ${s.ring}, 0 2px 3px rgba(0,0,0,.45)`, position: 'relative', overflow: 'visible' }}>
+      <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', overflow: 'hidden' }}>
+        {photo ? <img src={photo} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          : <AnimalCanvas t={t} side={side} idx={idx} />}
+      </div>
+      {(t === 'k' || t === 'q') && (
+        <svg viewBox="0 0 32 12" style={{ position: 'absolute', top: '-12%', left: '28%', width: '44%' }}>
+          <path d="M3 11 L3.5 3 L9 7 L16 1 L23 7 L28.5 3 L29 11 Z" fill={t === 'k' ? '#f4c20d' : '#f08ac0'} stroke={INK} strokeWidth="1.2" strokeLinejoin="round" />
+        </svg>
+      )}
+    </div>
   );
 }

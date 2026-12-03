@@ -144,6 +144,31 @@ export class Sfx {
     this.tone(180, 0.05, 0.1, 'triangle');
   }
 
+  private slugBuf: AudioBuffer | null = null;
+  private slugLoading = false;
+
+  /** Ben's recorded "slug", played on every slug hit (respects mute). */
+  slug() {
+    const ctx = this.ready();
+    if (!ctx) return;
+    if (!this.slugBuf) {
+      if (this.slugLoading) return;
+      this.slugLoading = true;
+      fetch('assets/sounds/slug.mp3')
+        .then((r) => r.arrayBuffer())
+        .then((b) => new Promise<AudioBuffer>((res, rej) => ctx.decodeAudioData(b, res, rej)))
+        .then((buf) => { this.slugBuf = buf; this.slugLoading = false; this.slug(); })
+        .catch(() => { this.slugLoading = false; });
+      return;
+    }
+    const src = ctx.createBufferSource();
+    const g = ctx.createGain();
+    g.gain.value = 1.6;
+    src.buffer = this.slugBuf;
+    src.connect(g).connect(this.master!);
+    src.start();
+  }
+
   squish(roach: boolean) {
     this.burst(0.18, 0.7, 'lowpass', roach ? 1400 : 600, 4);
     this.tone(roach ? 520 : 260, 0.18, 0.18, 'sawtooth', 0, roach ? 140 : 90);
