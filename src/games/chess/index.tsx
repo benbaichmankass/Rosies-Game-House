@@ -2,13 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { GameProps } from '../../shared/types';
 import { ExitButton } from '../../shared/ExitButton';
 import { apply, colorOf, inCheck, legalMoves, san, startPos, status, type Move, type Pos } from './rules';
+import { Piece, type Who } from './sprites';
 import { connect, type Cloud, type GameDoc } from './cloud';
 
 const BEN = 'ben.baichmankass@gmail.com';
 const SHAY = 'shayon5@gmail.com';
 const NAMES: Record<string, string> = { [BEN]: 'Ben', [SHAY]: 'Shay' };
 const nameOf = (e: string) => NAMES[e] || e.split('@')[0] || '?';
-const GLYPH: Record<string, string> = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙', k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+const whoOf = (e: string): Who => (e === SHAY ? 'shai' : 'bentzi');
 
 const freshDoc = (white: string, black: string, prev?: GameDoc | null): GameDoc => ({
   ...startPos(), white, black, over: false, result: '', winner: '', from: -1, to: -1, n: 0, moves: [],
@@ -24,8 +25,8 @@ const CSS = `
 .g-chess .cx-last { box-shadow: inset 0 0 0 100px rgba(255, 214, 64, .45); }
 .g-chess .cx-sel { box-shadow: inset 0 0 0 100px rgba(80, 170, 255, .55); }
 .g-chess .cx-chk { box-shadow: inset 0 0 0 100px rgba(255, 60, 60, .6); }
-.g-chess .cx-dot::after { content: ''; position: absolute; width: 28%; height: 28%; border-radius: 50%; background: rgba(40, 90, 40, .55); }
-.g-chess .cx-cap::after { width: 90%; height: 90%; background: none; border: 3px solid rgba(40, 90, 40, .6); box-sizing: border-box; }
+.g-chess .cx-dot::after { content: ''; position: absolute; width: 28%; height: 28%; border-radius: 50%; background: rgba(20, 140, 70, .85); box-shadow: 0 0 0 2px rgba(255,255,255,.85); z-index: 2; }
+.g-chess .cx-cap::after { width: 90%; height: 90%; background: none; border: 4px solid rgba(20, 140, 70, .95); box-shadow: 0 0 0 2px rgba(255,255,255,.85); box-sizing: border-box; border-radius: 50%; }
 .g-chess .cx-w { color: #fffdf6; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 1px #000; }
 .g-chess .cx-b { color: #1a1410; text-shadow: 0 0 1px #e8d4aa; }
 .g-chess button.cx-btn { font-weight: 600; border-radius: 12px; padding: 10px 18px; background: #f3ead8; color: #2a2118; touch-action: manipulation; }
@@ -178,7 +179,7 @@ export default function Chess({ onExit }: GameProps) {
             if (targets.has(i)) cls.push('cx-dot', targets.get(i) ? 'cx-cap' : '');
             return (
               <div key={i} className={cls.join(' ')} data-sq={i} onClick={() => tap(i)} style={{ fontSize: 'min(10.5vw, 48px)' }}>
-                {ch !== '.' && <span className={colorOf(ch) === 'w' ? 'cx-w' : 'cx-b'}>{GLYPH[ch]}</span>}
+                {ch !== '.' && <Piece ch={ch} who={whoOf(ch === 'K' ? doc.white : doc.black)} />}
               </div>
             );
           })}
@@ -187,8 +188,8 @@ export default function Chess({ onExit }: GameProps) {
         {promo && (
           <div className="flex justify-center gap-2 mt-3">
             {['q', 'r', 'b', 'n'].map((q) => (
-              <button key={q} className="cx-btn" style={{ fontSize: 28 }} onClick={() => commit({ ...promo, promo: q })}>
-                {GLYPH[doc.turn === 'w' ? q.toUpperCase() : q]}
+              <button key={q} className="cx-btn" style={{ padding: 6 }} onClick={() => commit({ ...promo, promo: q })}>
+                <span style={{ display: 'inline-block', width: 44 }}><Piece ch={doc.turn === 'w' ? q.toUpperCase() : q} who={whoOf(doc.turn === 'w' ? doc.white : doc.black)} /></span>
               </button>
             ))}
           </div>
