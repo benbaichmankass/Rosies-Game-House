@@ -8,6 +8,7 @@ export type SpotId =
   | 'bedroom-wardrobe'
   | 'living-floor'
   | 'living-windows'
+  | 'living-coffee'
   | 'street-door'
   | 'fps-wall'
   | 'bunny-wall'
