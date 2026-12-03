@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { CharacterHead } from '../../components/Figures';
 import type { Ent, Layout } from '../hose-shooter/logic';
 import { drawBunny, drawChicken, drawTurtle } from '../hose-shooter/actors';
 import { blob, limb, noShadow, paperShadow, poly, eyes, type Ctx } from '../hose-shooter/paper';
@@ -236,7 +237,7 @@ export function Piece({ ch, who, size = '86%', idx = 0 }: { ch: string; who: Who
     <div data-piece={ch} aria-label={`${side === 'w' ? 'white' : 'black'} ${t}`}
       style={{ width: size, height: size, borderRadius: '50%', background: s.fill, boxShadow: `0 0 0 2.5px ${s.ring}, 0 2px 3px rgba(0,0,0,.45)`, position: 'relative', overflow: 'visible' }}>
       <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', overflow: 'hidden' }}>
-        {photo ? <img src={photo} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+        {photo ? <div style={{ width: '100%', height: '100%', background: side === 'w' ? '#fff3cf' : '#26335f' }}><CharacterHead who={t === 'q' ? 'rosie' : who === 'shai' ? 'girlfriend' : 'boyfriend'} phase={idx * 0.13} /></div>
           : <AnimalCanvas t={t} side={side} idx={idx} />}
       </div>
       {(t === 'k' || t === 'q') && (
