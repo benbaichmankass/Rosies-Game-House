@@ -28,6 +28,8 @@ export class Ride {
   got = new Set<number>();
   grounded = [false, false];
   airTime = 0;
+  flipAcc = 0;
+  flips = 0;
   /** latest event for the UI: 'star' | 'crash' | 'win' | 'checkpoint' | 'land' */
   events: string[] = [];
   checkpoint = 0;
@@ -91,8 +93,14 @@ export class Ride {
     this.crank += (Math.hypot(this.vx, this.vy) * dt) / 1.4;
     if (anyGround) {
       if (this.airTime > 0.7) this.events.push('land');
-      this.airTime = 0;
-    } else this.airTime += dt;
+      this.airTime = 0; this.flipAcc = 0;
+    } else {
+      this.airTime += dt;
+      if (this.airTime > 0.25) {
+        this.flipAcc += this.w * dt;
+        if (Math.abs(this.flipAcc) >= Math.PI * 2 * 0.92) { this.flipAcc -= Math.sign(this.flipAcc) * Math.PI * 2; this.flips++; this.events.push('flip'); }
+      }
+    }
 
     // head touching the ground: crash
     const [hx, hy] = this.headPos();
@@ -108,7 +116,7 @@ export class Ride {
     for (let i = 0; i < lv.checkpoints.length; i++) {
       if (i + 1 > this.checkpoint && this.x >= lv.checkpoints[i]) { this.checkpoint = i + 1; this.events.push('checkpoint'); }
     }
-    if (this.x >= lv.length && this.got.size >= lv.stars.length) { this.won = true; this.events.push('win'); }
+    if (this.x >= lv.length) { this.won = true; this.events.push('win'); }
   }
 }
 

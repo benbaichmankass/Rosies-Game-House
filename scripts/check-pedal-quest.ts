@@ -11,7 +11,7 @@ for (const def of LEVELS) {
   const r = new Ride(lv);
   let steps = 0;
   while (!r.dead && !r.won && r.t < 150) { r.step(dt, autopilot(r)); steps++; }
-  const note = `${def.id}: ${r.won ? 'finished' : r.dead ? 'crashed at x=' + r.x.toFixed(0) : 'timeout at x=' + r.x.toFixed(0)} in ${r.t.toFixed(1)}s (par ${def.par}), stars ${r.got.size}/${lv.stars.length}`;
+  const note = `${def.id}: ${r.won ? 'finished' : r.dead ? 'crashed at x=' + r.x.toFixed(0) : 'timeout at x=' + r.x.toFixed(0)} in ${r.t.toFixed(1)}s (par ${def.par}, real ${def.realM} m), rainbows ${r.got.size}/${lv.stars.length}`;
   console.log(note);
   if (!r.won) fail(note);
   else if (r.t > def.par * 1.5) fail(`${def.id}: autopilot is far slower than par`);

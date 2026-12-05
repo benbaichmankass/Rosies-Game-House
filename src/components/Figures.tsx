@@ -112,7 +112,7 @@ export const PALETTES = LOOKS;
 // ---------------------------------------------------------------------------
 // Faces (local coords: centre 0,0; chin points +y)
 // ---------------------------------------------------------------------------
-function BentziFace({ look, snore }: { look: Look; snore: number }) {
+export function BentziFace({ look, snore }: { look: Look; snore: number }) {
   return (
     <g>
       <circle cx={-31} cy={3} r={8} fill={look.skin} />
@@ -149,7 +149,7 @@ function BentziFace({ look, snore }: { look: Look; snore: number }) {
   );
 }
 
-function ShaiFace({ look, snore }: { look: Look; snore: number }) {
+export function ShaiFace({ look, snore }: { look: Look; snore: number }) {
   return (
     <g>
       <circle cx={-31} cy={2} r={8.5} fill={look.skin} />
@@ -175,7 +175,7 @@ function ShaiFace({ look, snore }: { look: Look; snore: number }) {
   );
 }
 
-function RosieFace({ ear }: { ear: number }) {
+export function RosieFace({ ear }: { ear: number }) {
   const black = '#1f1e22';
   return (
     <g>

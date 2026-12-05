@@ -1,4 +1,5 @@
 /** Canvas drawing for Shay's Bike Errands: sky, parallax landmarks, ground, props, the bike and the cast. */
+import { drawHead } from './heads';
 import { CHARACTERS } from '../../shared/characters';
 import type { Landmark, Level, Theme } from './levels';
 import { Ride, WHEEL_BASE, WHEEL_R } from './sim';
@@ -171,12 +172,7 @@ function drawBen(g: CanvasRenderingContext2D, t: number, wave: boolean) {
   line(g, [-0.45, -1.85, -0.6, -1.2, -0.55, -0.95], 0.26, BEN.shirt);
   const wv = wave ? Math.sin(t * 9) * 0.25 : 0;
   line(g, [0.45, -1.85, 0.8, -2.2, 0.9 + wv, -2.8], 0.26, BEN.shirt); ell(g, 0.9 + wv, -2.9, 0.15, 0.17, BEN.skin);
-  ell(g, 0, -2.45, 0.42, 0.46, BEN.skin);
-  g.beginPath(); g.ellipse(0, -2.3, 0.42, 0.38, 0, 0.1, Math.PI - 0.1); g.fillStyle = BEN.beard; g.fill();
-  g.beginPath(); g.ellipse(0, -2.78, 0.42, 0.22, 0, Math.PI, 0); g.fillStyle = BEN.hair; g.fill();
-  rect(g, -0.33, -2.98, 0.66, 0.1, BEN.shades); ell(g, -0.15, -2.9, 0.12, 0.07, '#111'); ell(g, 0.15, -2.9, 0.12, 0.07, '#111');
-  ell(g, -0.14, -2.5, 0.05, 0.06, '#1a120d'); ell(g, 0.14, -2.5, 0.05, 0.06, '#1a120d');
-  g.beginPath(); g.ellipse(0, -2.28, 0.14, 0.07, 0, 0, Math.PI); g.fillStyle = '#fff'; g.fill();
+  drawHead(g, 'ben', t, 0, -2.5, 1.25);
 }
 function drawRosie(g: CanvasRenderingContext2D, t: number) {
   const wag = Math.sin(t * 12) * 0.35;
@@ -186,8 +182,7 @@ function drawRosie(g: CanvasRenderingContext2D, t: number) {
   ell(g, 0, -1.0, 0.85, 0.42, ROS.coat); ell(g, -0.55, -1.05, 0.28, 0.24, '#151515');
   for (let i = 0; i < 5; i++) ell(g, -0.2 + i * 0.15, -1.1 + (i % 2) * 0.1, 0.04, 0.04, ROS.ticking);
   line(g, [0.5, -1.2, 0.85, -1.6], 0.28, ROS.coat);
-  ell(g, 0.95, -1.75, 0.34, 0.28, ROS.head); ell(g, 1.22, -1.7, 0.18, 0.13, '#f4f2ee'); ell(g, 1.34, -1.72, 0.05, 0.05, '#000');
-  poly(g, [[0.8, -1.9], [0.7, -1.4], [0.98, -1.6]], '#0c0c0c');
+  drawHead(g, 'rosie', t, 1.0, -1.75, 0.95, 0.15);
   line(g, [0.58, -1.35, 0.78, -1.5], 0.09, ROS.harness);
 }
 
@@ -200,12 +195,17 @@ function drawBike(g: CanvasRenderingContext2D, r: Ride) {
   const rh: [number, number] = [-WHEEL_BASE, 0.46], fh: [number, number] = [WHEEL_BASE, 0.46];
   const bb: [number, number] = [-0.05, 0.4], seat: [number, number] = [-0.3, -0.32], head: [number, number] = [0.42, -0.28];
   wheel(rh[0], rh[1]); wheel(fh[0], fh[1]);
-  const FR = '#d9402f';
+  const FR = '#2a6fd6';
   line(g, [rh[0], rh[1], bb[0], bb[1], head[0], head[1], seat[0], seat[1], rh[0], rh[1]], 0.07, FR);
   line(g, [seat[0], seat[1], bb[0], bb[1]], 0.07, FR);
   line(g, [head[0], head[1], fh[0], fh[1]], 0.07, '#333');
   line(g, [head[0] - 0.04, head[1] - 0.12, head[0] + 0.12, head[1] - 0.16], 0.06, '#222');
   line(g, [seat[0] - 0.12, seat[1] - 0.05, seat[0] + 0.1, seat[1] - 0.05], 0.09, '#222');
+  // green milk crate on the rear rack
+  line(g, [rh[0] - 0.08, 0.1, bb[0] - 0.25, 0.1], 0.05, '#222');
+  g.fillStyle = '#3aa655'; g.fillRect(-0.98, -0.22, 0.52, 0.34);
+  g.strokeStyle = '#1f7a3a'; g.lineWidth = 0.03; g.strokeRect(-0.98, -0.22, 0.52, 0.34);
+  for (let yy = -0.14; yy < 0.1; yy += 0.09) { g.beginPath(); g.moveTo(-0.98, yy); g.lineTo(-0.46, yy); g.stroke(); }
   // Shay
   const ca = r.crank;
   const pedal = (a: number): [number, number] => [bb[0] + Math.cos(a) * 0.2, bb[1] + Math.sin(a) * 0.2];
@@ -221,12 +221,7 @@ function drawBike(g: CanvasRenderingContext2D, r: Ride) {
   line(g, [hip[0], hip[1], sh[0], sh[1]], 0.3, SH.shirt);
   leg(ca, '#3b4552');
   line(g, [sh[0], sh[1] + 0.02, 0.22, -0.5, head[0] + 0.05, head[1] - 0.14], 0.11, SH.skin);
-  ell(g, 0.12, -1.02, 0.23, 0.25, SH.skin);
-  g.beginPath(); g.ellipse(0.12, -0.96, 0.22, 0.2, 0, 0.1, Math.PI - 0.1); g.fillStyle = SH.beard; g.fill();
-  g.beginPath(); g.ellipse(0.12, -1.1, 0.23, 0.15, 0, Math.PI, 0); g.fillStyle = SH.hair; g.fill();
-  rect(g, 0.0, -1.2, 0.26, 0.05, SH.shades); ell(g, 0.08, -1.17, 0.06, 0.04, '#222'); ell(g, 0.2, -1.17, 0.06, 0.04, '#222');
-  ell(g, 0.2, -1.05, 0.03, 0.035, '#1a120d');
-  g.beginPath(); g.ellipse(0.17, -0.94, 0.07, 0.04, 0, 0, Math.PI); g.fillStyle = '#fff'; g.fill();
+  drawHead(g, 'shay', r.crank * 0.15, 0.14, -1.02, 0.62, 0.08);
 }
 
 // ---------- world ----------
@@ -279,7 +274,7 @@ export function drawWorld(g: CanvasRenderingContext2D, W: number, H: number, lv:
   }
   // finish, checkpoints
   const fx = sx(lv.length);
-  g.save(); g.translate(fx, sy(lv.h(lv.length))); g.scale(sc, sc); drawDestination(g, lv, t, r.got.size >= lv.stars.length); g.restore();
+  g.save(); g.translate(fx, sy(lv.h(lv.length))); g.scale(sc, sc); drawDestination(g, lv, t, true); g.restore();
   lv.checkpoints.forEach((cx, i) => {
     g.save(); g.translate(sx(cx), sy(lv.h(cx))); g.scale(sc, sc);
     line(g, [0, 0, 0, -3], 0.12, '#555'); poly(g, [[0, -3], [1.6, -2.6 + Math.sin(t * 5) * 0.1], [0, -2.1]], r.checkpoint > i ? '#2fbf5f' : '#f0f0f0'); g.restore();
@@ -303,10 +298,11 @@ export function drawWorld(g: CanvasRenderingContext2D, W: number, H: number, lv:
     const px = sx(s.x), py = sy(s.y + Math.sin(t * 3 + i) * 0.1);
     if (px < -40 || px > W + 40) return;
     g.save(); g.translate(px, py); g.rotate(Math.sin(t * 2 + i) * 0.2);
-    const R = sc * 0.55;
-    g.beginPath();
-    for (let k = 0; k < 10; k++) { const rad = k % 2 ? R * 0.45 : R; const a = (k * Math.PI) / 5 - Math.PI / 2; g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); }
-    g.closePath(); g.fillStyle = '#ffd23f'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#b8860b'; g.stroke();
+    const R = sc * 0.5;
+    const bands = ['#e8403a', '#f59a23', '#f7d83a', '#4cb85a', '#3a8fe0', '#8a5ad6'];
+    g.lineWidth = Math.max(2, R * 0.12); g.lineCap = 'butt';
+    bands.forEach((c, bi) => { g.beginPath(); g.arc(0, R * 0.35, R * (1 - bi * 0.12), Math.PI, 0); g.strokeStyle = c; g.stroke(); });
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(-R, R * 0.38, R * 0.2, 0, Math.PI * 2); g.arc(R, R * 0.38, R * 0.2, 0, Math.PI * 2); g.fill();
     g.restore();
   });
   // the bike
