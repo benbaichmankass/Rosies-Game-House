@@ -18,7 +18,7 @@ export type RunEvent = 'jump' | 'lane' | 'crash' | 'tramWarn' | 'bike' | 'land' 
 /** Bonus for reaching Charles Clore Park on each lap. */
 export const PARK_BONUS = 500;
 /** Bonus for nipping a football fan by Bloomfield Stadium (tap them as Rosie passes). */
-export const CHOMP_POINTS = 100;
+export const CHOMP_POINTS = 200;
 export interface Power { kind: PowerKind; until: number; total: number }
 
 export class Run {
@@ -276,7 +276,7 @@ export class Run {
         if (this.power?.kind === 'board') { this.breakBoard(ev); continue; }
         return this.crash(o, ev);
       }
-      const clear = o.tall ? 1.95 : 0.35; // a walker is ~1.8 tall; low stuff ~0.5
+      const clear = o.kind === 'walker' ? 0.6 : o.tall ? 1.95 : 0.35; // a walker is ~1.8 tall; low stuff ~0.5
       if (this.y - 0 >= clear || this.ghost) continue;
       if (this.power?.kind === 'board') { this.breakBoard(ev); continue; }
       return this.crash(o, ev);

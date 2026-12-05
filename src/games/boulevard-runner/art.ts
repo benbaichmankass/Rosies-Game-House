@@ -669,7 +669,7 @@ function drawFountain(g: CanvasRenderingContext2D) {
 
 // ---------- Easter eggs ----------
 /**
- * Shai: slim, olive skin, very short dark hair, trimmed dark beard, big smile, sand/beige t-shirt, sunglasses up
+ * Shay (class name kept): slim, Mobileye pride shirt; slim, olive skin, very short dark hair, trimmed dark beard, big smile, sand/beige t-shirt, sunglasses up
  * on his head, grey backpack on. frame 0 = waiting, 1-2 = waving at Rosie.
  */
 function drawShai(g: CanvasRenderingContext2D, f: number) {
@@ -681,6 +681,11 @@ function drawShai(g: CanvasRenderingContext2D, f: number) {
   rrect(g, 0.02, -0.86, 0.12, 0.82, 0.04, shade(PANTS, -0.1));
   ell(g, -0.08, -0.02, 0.09, 0.045, '#e8e4dc'); ell(g, 0.08, -0.02, 0.09, 0.045, '#e8e4dc');
   g.beginPath(); g.moveTo(-0.2, -1.42); g.lineTo(0.2, -1.42); g.lineTo(0.18, -0.82); g.lineTo(-0.18, -0.82); g.closePath(); g.fillStyle = TEE; g.fill();
+  // Mobileye pride shirt: rainbow stripes with a small white wordmark
+  g.save(); g.clip();
+  ['#e40303', '#ff8c00', '#ffed00', '#008026', '#004dff', '#750787'].forEach((c, i) => rrect(g, -0.24, -1.44 + i * 0.105, 0.48, 0.108, 0, c));
+  g.restore();
+  g.font = '700 0.07px Rubik, system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('mobileye', 0, -1.17);
   // backpack straps
   line(g, [-0.12, -1.42, -0.15, -0.95], 0.05, PACK); line(g, [0.12, -1.42, 0.15, -0.95], 0.05, PACK);
   rrect(g, -0.17, -1.1, 0.34, 0.035, 0.01, shade(PACK, -0.25));
