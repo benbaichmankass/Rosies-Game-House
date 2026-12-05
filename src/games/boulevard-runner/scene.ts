@@ -572,16 +572,6 @@ export class Scene {
     g.fillText(text, 0, 1);
     g.restore();
   }
-  /** Pulsing red danger ring on the ground under an obstacle: red means "don't touch". */
-  private dangerRing(g: CanvasRenderingContext2D, x: number, gap: number, r: number) {
-    const p = this.P(x, 0.02, gap);
-    const k = 0.6 + 0.4 * Math.sin(this.t * 7);
-    g.save();
-    g.beginPath(); g.ellipse(p.x, p.y, p.s * r * 1.15, p.s * r * 0.4, 0, 0, Math.PI * 2);
-    g.fillStyle = `rgba(230,40,40,${0.28 + 0.12 * k})`; g.fill();
-    g.lineWidth = Math.max(2, p.s * 0.08); g.strokeStyle = `rgba(255,70,70,${0.75 + 0.2 * k})`; g.stroke();
-    g.restore();
-  }
   private strip(g: CanvasRenderingContext2D, x1: number, x2: number, g1: number, g2: number, fill: string, y = 0) {
     this.quad(g, this.P(x1, y, g1), this.P(x2, y, g1), this.P(x2, y, g2), this.P(x1, y, g2), fill);
   }
@@ -1411,7 +1401,6 @@ export class Scene {
       items.push({ gap: gap + 0.2, fn: () => {
         const p0 = this.P(x, y, gap);
         this.sprite(g, sp, p0, gap, 0, o.variant % 4 === 1);
-        if (gap > 1.5 && gap < 26 && fr.showObstacles) this.dangerRing(g, x, gap, 0.9);
       } });
       return;
     }
@@ -1427,7 +1416,6 @@ export class Scene {
     items.push({ gap, fn: () => {
       const p1 = this.P(x + sway, 0, gap);
       this.sprite(g, sp, p1, gap, frame);
-      if (gap > 1.5 && gap < 26 && fr.showObstacles) this.dangerRing(g, x + sway, gap, o.kind === 'bike' ? 1.0 : 0.75);
     } });
   }
 
