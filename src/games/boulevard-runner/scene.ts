@@ -69,13 +69,14 @@ function hash2(a: number, b: number): number {
   return (x >>> 0) / 4294967296;
 }
 
-const BUILDING_COLORS = ['#ead9b8', '#e3c79a', '#efe6d4', '#e6bf91', '#e9c9b4', '#d9cdb5', '#f0dcc0'];
+// colours read off Commons photos of the boulevard: faded brick-red and pink plaster, ochre, cream, dirty white, grey-beige
+const BUILDING_COLORS = ['#c0604f', '#d98f7a', '#e0c08e', '#e8d8b8', '#f0ece4', '#e9c3ae', '#cdbfa6', '#d4a373', '#f2e2c4'];
 const SHUTTERS = ['#5d7f8f', '#7a8f6a', '#8a6f55', '#6c7a8a', '#b9b2a2'];
 /** Plain plaster of the post-1948 housing blocks, and Jaffa limestone of the older buildings. */
 /** Where the median ficus thins out so Bloomfield Stadium and City Hall can be seen. */
 const STADIUM_VIEW_U = (LANDMARKS.find((l) => l.kind === 'stadium')?.u ?? 0) - 40;
-const PLAIN_COLORS = ['#e8e2d4', '#ddd6c6', '#e6dccd', '#d9d3c4', '#ece6d8'];
-const STONE_COLORS = ['#dcc49c', '#d2b88e', '#e3cfa9', '#cdb489'];
+const PLAIN_COLORS = ['#efece4', '#e3d9c4', '#d8c3a5', '#e6cdbb', '#f4f1ea', '#c9bda8', '#d9a58f'];
+const STONE_COLORS = ['#d9bf93', '#cfae84', '#e3cfa9', '#c9a67a', '#e9dcc0'];
 const AWNINGS = ['#c8462f', '#2f7f8a', '#e0a63a', '#3f6b45', '#b8563a'];
 /** Shop sign colour pairs (board, lettering). */
 const SIGN_COLORS: [string, string][] = [
@@ -571,6 +572,16 @@ export class Scene {
     g.fillText(text, 0, 1);
     g.restore();
   }
+  /** Pulsing red danger ring on the ground under an obstacle: red means "don't touch". */
+  private dangerRing(g: CanvasRenderingContext2D, x: number, gap: number, r: number) {
+    const p = this.P(x, 0.02, gap);
+    const k = 0.6 + 0.4 * Math.sin(this.t * 7);
+    g.save();
+    g.beginPath(); g.ellipse(p.x, p.y, p.s * r * 1.15, p.s * r * 0.4, 0, 0, Math.PI * 2);
+    g.fillStyle = `rgba(230,40,40,${0.28 + 0.12 * k})`; g.fill();
+    g.lineWidth = Math.max(2, p.s * 0.08); g.strokeStyle = `rgba(255,70,70,${0.75 + 0.2 * k})`; g.stroke();
+    g.restore();
+  }
   private strip(g: CanvasRenderingContext2D, x1: number, x2: number, g1: number, g2: number, fill: string, y = 0) {
     this.quad(g, this.P(x1, y, g1), this.P(x2, y, g1), this.P(x2, y, g2), this.P(x1, y, g2), fill);
   }
@@ -803,7 +814,13 @@ export class Scene {
             this.quad(g, this.P(X, 2.4, aa + 0.15), this.P(X, 2.75, aa + 0.4), this.P(X, 2.75, bb - 0.4), this.P(X, 2.4, bb - 0.15), fogc('#5b4b3a', fg));
           }
         } else {
-          // ground-floor flats / entrance: windows with shutters
+          // ground-floor flats / entrance: windows with shutters, or a closed grey roller shutter with graffiti
+          if (hash2(k * 5 + s, side + 71) < 0.5) {
+            this.quad(g, this.P(X, 0.1, a + 0.3), this.P(X, 2.4, a + 0.3), this.P(X, 2.4, b - 0.3), this.P(X, 0.1, b - 0.3), fogc('#9aa0a4', fg));
+            for (let yy = 0.3; yy < 2.4; yy += 0.35) this.quad(g, this.P(X, yy, a + 0.3), this.P(X, yy + 0.05, a + 0.3), this.P(X, yy + 0.05, b - 0.3), this.P(X, yy, b - 0.3), fogc('#80878c', fg));
+            if (hash2(k * 9 + s, side) < 0.4) this.quad(g, this.P(X, 0.4, a + 0.6), this.P(X, 1.6, a + 1.1), this.P(X, 1.5, b - 0.4), this.P(X, 0.5, b - 0.6), fogc(['#e0457b', '#3fa0d8', '#f0b429'][(k + s) % 3], fg));
+            continue;
+          }
           const lit = this.L.lamps * (hash2(k * 5 + s, side) < 0.5 ? 1 : 0);
           this.quadLit(g, this.P(X, 0.9, a + 0.6), this.P(X, 2.3, a + 0.6), this.P(X, 2.3, b - 0.6), this.P(X, 0.9, b - 0.6), this.litColor(fogc('#4a4f55', fg), '#ffc867', lit));
         }
@@ -831,6 +848,11 @@ export class Scene {
         this.quad(g, this.P(X + side * 1.5, h + 4, g0 + 6), this.P(X + side * 1.5 - side * 1.5, h + 4 + wv, g0 + 6), this.P(X + side * 1.5 - side * 1.5, h + 3 + wv, g0 + 6), this.P(X + side * 1.5, h + 3, g0 + 6), '#f4f4f4');
         this.quad(g, this.P(X + side * 1.5, h + 3.85, g0 + 6), this.P(X, h + 3.85 + wv, g0 + 6), this.P(X, h + 3.75 + wv, g0 + 6), this.P(X + side * 1.5, h + 3.75, g0 + 6), '#2a5db0');
         this.quad(g, this.P(X + side * 1.5, h + 3.25, g0 + 6), this.P(X, h + 3.25 + wv, g0 + 6), this.P(X, h + 3.15 + wv, g0 + 6), this.P(X + side * 1.5, h + 3.15, g0 + 6), '#2a5db0');
+      }
+      // weathering: darker plaster stains streaking down from the roof line and balconies
+      for (let q = 0; q < 2; q++) {
+        const za = g0 + 1 + hash2(k + q * 5, side + 3) * (BL - 4);
+        this.quad(g, this.P(X - side * 0.02, h, za), this.P(X - side * 0.02, h * 0.55, za + 0.2), this.P(X - side * 0.02, h * 0.5, za + 1.0), this.P(X - side * 0.02, h, za + 1.2), `rgba(70,60,50,${0.12 * (1 - fg)})`);
       }
       // upper floors
       const sh = SHUTTERS[Math.floor(hash2(k, side + 41) * SHUTTERS.length)];
@@ -860,6 +882,14 @@ export class Scene {
             const bb = b + 1.3;
             this.quad(g, this.P(X, y0 + 0.15, a - 0.2), this.P(X - side * 0.9, y0 + 0.15, a - 0.2), this.P(X - side * 0.9, y0 + 0.15, bb), this.P(X, y0 + 0.15, bb), fogc(shade(col, -0.3), fg));
             this.quad(g, this.P(X - side * 0.9, y0 + 0.15, a - 0.2), this.P(X - side * 0.9, y0 + 1.1, a - 0.2), this.P(X - side * 0.9, y0 + 1.1, bb), this.P(X - side * 0.9, y0 + 0.15, bb), fogc(shade(col, -0.12), fg));
+          }
+          if (balc && c % 2 === 0) {
+            // dark wrought-iron railing along the balcony front
+            this.quad(g, this.P(X - side * 0.9, y0 + 1.05, a - 0.2), this.P(X - side * 0.9, y0 + 1.16, a - 0.2), this.P(X - side * 0.9, y0 + 1.16, b + 1.3), this.P(X - side * 0.9, y0 + 1.05, b + 1.3), fogc('#3a3a3f', fg));
+          }
+          if (!stone && hash2(k * 3 + f, c + 17) < 0.4) {
+            // air-conditioner box under the window
+            this.quad(g, this.P(X - side * 0.25, y0 + 0.2, b - 0.1), this.P(X - side * 0.25, y0 + 0.65, b - 0.1), this.P(X - side * 0.25, y0 + 0.65, b + 0.7), this.P(X - side * 0.25, y0 + 0.2, b + 0.7), fogc('#d9dcde', fg));
           }
           if (!stone && hash2(k + f * 13, c) < 0.25) {
             this.quad(g, this.P(X - side * 0.4, y0 + 0.3, b + 0.2), this.P(X - side * 0.4, y0 + 0.9, b + 0.2), this.P(X - side * 0.4, y0 + 0.9, b + 1.0), this.P(X - side * 0.4, y0 + 0.3, b + 1.0), fogc('#eeeeea', fg));
@@ -1210,7 +1240,6 @@ export class Scene {
       add(8, side * 3 + 5, (k, gap, seg) => {
         if (seg === 'kaufman' || seg === 'park') return;
         if (stationsIn(d + gap - 2, d + gap + 2).length) return;
-        if (hash2(k, side * 9) < 0.5) items.push({ gap: gap + 4, fn: () => this.sprite(g, this.sp.planter, this.P(side * 1.0, 0, gap + 4), gap + 4, 0) });
       });
       // street lamps on the sidewalks (along the promenade in the park)
       add(16, side * 3 + 4, (_k, gap, seg) => {
@@ -1382,7 +1411,7 @@ export class Scene {
       items.push({ gap: gap + 0.2, fn: () => {
         const p0 = this.P(x, y, gap);
         this.sprite(g, sp, p0, gap, 0, o.variant % 4 === 1);
-        if (gap > 1.5 && gap < 20 && fr.showObstacles) { const q = this.P(x, y + (o.duckLevel ? 1.5 : 2.5), gap); this.pill(g, q.x, q.y, q.s, '⬇ DUCK', '#d22e2e'); }
+        if (gap > 1.5 && gap < 26 && fr.showObstacles) this.dangerRing(g, x, gap, 0.9);
       } });
       return;
     }
@@ -1395,12 +1424,10 @@ export class Scene {
     const onMedian = o.lane === 1 && (segmentAt(o.start) === 'south' || segmentAt(o.start) === 'mall' || segmentAt(o.start) === 'mandate');
     const off = onMedian ? (o.kind === 'walker' ? -0.28 : o.kind === 'bike' ? 0.28 : 0) : 0;
     const sway = (o.kind === 'walker' ? Math.sin(fr.t * 2 + o.id) * 0.06 : 0) + off;
-    const word = o.kind === 'bike' ? '⬅➡ DODGE' : '⬆ JUMP';
-    const hh = o.kind === 'walker' ? 2.3 : o.kind === 'bike' ? 2.2 : 1.2;
     items.push({ gap, fn: () => {
       const p1 = this.P(x + sway, 0, gap);
       this.sprite(g, sp, p1, gap, frame);
-      if (gap > 1.5 && gap < 18 && fr.showObstacles) { const q = this.P(x + sway, hh, gap); this.pill(g, q.x, q.y, q.s, word, '#d22e2e'); }
+      if (gap > 1.5 && gap < 26 && fr.showObstacles) this.dangerRing(g, x + sway, gap, o.kind === 'bike' ? 1.0 : 0.75);
     } });
   }
 
