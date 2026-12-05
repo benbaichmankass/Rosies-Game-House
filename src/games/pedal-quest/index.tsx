@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { GameProps } from '../../shared/types';
+import { REAL_PER_GAME } from './levels';
 import { ExitButton } from '../../shared/ExitButton';
 import { load, save } from '../../shared/storage';
 import { meta } from './meta';
@@ -109,6 +110,7 @@ export default function Game({ onExit }: GameProps) {
         for (const e of r.events.splice(0)) {
           if (e === 'checkpoint') say('Checkpoint!');
           else if (e === 'star') flash.current = 0.25;
+          else if (e === 'flip') { flash.current = 0.35; say(`FLIP x${r.flips}!`); }
           else if (e === 'crash') deadT = 0;
           else if (e === 'win') {
             const time = r.t;
@@ -126,7 +128,6 @@ export default function Game({ onExit }: GameProps) {
         const bx = lv.ben * lv.length, rx = lv.rosie * lv.length;
         if (Math.abs(r.x - bx) < 4) { eggs.current.ben = true; eggs.current.benSeen = true; } else eggs.current.ben = false;
         if (Math.abs(r.x - rx) < 4) { eggs.current.rosie = true; eggs.current.rosieSeen = true; } else eggs.current.rosie = false;
-        if (r.x >= lv.length - 2 && r.got.size < lv.stars.length) say(`Collect all the stars first! (${lv.stars.length - r.got.size} left)`);
       }
       if (r.dead && playing) {
         deadT += dt;
@@ -141,7 +142,7 @@ export default function Game({ onExit }: GameProps) {
       drawWorld(g, W, H, lv, r, { x: camX, y: camY, scale }, t, eggs.current);
       if (flash.current > 0) { flash.current -= dt; g.fillStyle = `rgba(255,230,120,${flash.current})`; g.fillRect(0, 0, W, H); }
       if (r.dead) { g.fillStyle = 'rgba(200,40,40,0.25)'; g.fillRect(0, 0, W, H); }
-      if (hudRef.current) hudRef.current.textContent = `⭐ ${r.got.size}/${lv.stars.length}  ·  ${r.t.toFixed(1)}s  ·  ${Math.max(0, Math.round(lv.length - r.x))} m to go`;
+      if (hudRef.current) hudRef.current.textContent = `🌈 ${r.got.size}/${lv.stars.length}  ·  🔄 ${r.flips}  ·  ${r.t.toFixed(0)}s  ·  ${(Math.max(0, lv.length - r.x) * REAL_PER_GAME / 1000).toFixed(2)} km to go`;
     };
     raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
@@ -202,7 +203,7 @@ export default function Game({ onExit }: GameProps) {
                   <button key={d.id} onClick={() => startLevel(i)} className="text-left rounded-xl bg-[#fbf3df] border-[3px] border-[#1f2f46] px-3 py-2 text-[#1f2f46] active:bg-[#ffd23f]">
                     <div className="flex justify-between items-center">
                       <div className="font-black text-[17px]">{i + 1}. {d.title}</div>
-                      <div className="text-[13px] font-bold">{b ? `${medal(b.time, d.par)} ${b.time.toFixed(1)}s` : `${d.length} m`}</div>
+                      <div className="text-[13px] font-bold">{b ? `${medal(b.time, d.par)} ${b.time.toFixed(1)}s` : `${(d.realM / 1000).toFixed(1)} km`}</div>
                     </div>
                     <div className="text-[12.5px] opacity-80">{d.route}</div>
                     {b && b.eggs > 0 && <div className="text-[12px] font-bold">{b.eggs >= 2 ? '🐶 Ben and Rosie spotted' : b.eggs === 1 ? '🐶 spotted one friend' : ''}</div>}

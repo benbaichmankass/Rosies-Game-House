@@ -15,7 +15,7 @@ export interface LevelDef {
   dest: string;
   /** one line about the route */
   route: string;
-  length: number; // metres from start to the destination
+  realM: number; // real bike-route distance in metres
   roughness: number; // 0..1, how big the hills are
   seed: number;
   sky: [string, string];
@@ -28,21 +28,28 @@ export interface LevelDef {
   starCount: number;
 }
 
+/** Game metres per real metre is 1:10 (a 6 km ride is a 631 m level). Real distances are OSRM bike-routing results from the house. */
+export const REAL_PER_GAME = 10;
+
 export const LEVELS: LevelDef[] = [
-  { id: 'work', theme: 'work', title: 'To work', dest: 'The office', route: 'Along the light rail past the stadium', length: 260, roughness: 0.25, seed: 11,
-    sky: ['#9fd3f0', '#fbeed2'], landmarks: [['lightrail', 0.12], ['stadium', 0.4], ['towers', 0.9]], ben: 0.3, rosie: 0.62, par: 34, starCount: 8 },
-  { id: 'supermarket', theme: 'market', title: 'Supermarket run', dest: 'The supermarket', route: 'Down the boulevard, shops on both sides', length: 280, roughness: 0.35, seed: 23,
-    sky: ['#a8dcf5', '#fff3d8'], landmarks: [['shops', 0.15], ['lightrail', 0.5], ['shops', 0.8]], ben: 0.45, rosie: 0.2, par: 36, starCount: 9 },
-  { id: 'pilates', theme: 'pilates', title: 'Pilates', dest: 'The pilates studio', route: 'Through the old Jaffa streets', length: 300, roughness: 0.45, seed: 37,
-    sky: ['#f7c9a8', '#fff0d6'], landmarks: [['minaret', 0.2], ['arches', 0.5], ['palms', 0.85]], ben: 0.55, rosie: 0.28, par: 40, starCount: 9 },
-  { id: 'ceramics', theme: 'ceramics', title: 'Ceramics class', dest: 'The ceramics studio', route: 'Past the flea market arches', length: 320, roughness: 0.5, seed: 41,
-    sky: ['#e8c3e0', '#ffe9cf'], landmarks: [['arches', 0.2], ['clocktower', 0.45], ['trees', 0.8]], ben: 0.35, rosie: 0.7, par: 44, starCount: 10 },
-  { id: 'pool', theme: 'pool', title: 'Swimming pool', dest: 'The pool', route: 'Up the coast road and into the stadium quarter', length: 340, roughness: 0.55, seed: 53,
-    sky: ['#7cc4ee', '#e9f7ff'], landmarks: [['stadium', 0.25], ['palms', 0.55], ['towers', 0.85]], ben: 0.5, rosie: 0.8, par: 46, starCount: 10 },
-  { id: 'beach', theme: 'beach', title: 'The beach', dest: 'The beach', route: 'Clock tower, the port, Charles Clore park, then sand', length: 380, roughness: 0.65, seed: 67,
-    sky: ['#ffb98c', '#ffe6b8'], landmarks: [['clocktower', 0.1], ['port', 0.35], ['sea', 0.7], ['palms', 0.9]], ben: 0.62, rosie: 0.4, par: 52, starCount: 11 },
-  { id: 'museum', theme: 'museum', title: 'Tel Aviv Museum of Art', dest: 'The Tel Aviv Museum of Art', route: 'North through the city, towers ahead', length: 420, roughness: 0.7, seed: 79,
-    sky: ['#9bb7f0', '#f6e3f2'], landmarks: [['palms', 0.15], ['towers', 0.5], ['trees', 0.75]], ben: 0.4, rosie: 0.85, par: 58, starCount: 12 },
+  { id: 'market', theme: 'market', title: 'Supermarket run', dest: 'Tiv Taam, Jerusalem Blvd', route: 'Straight down Jerusalem Boulevard: shops, ficus trees, light rail', realM: 1964, roughness: 0.3, seed: 23, par: 22,
+    sky: ['#a8dcf5', '#fff3d8'], landmarks: [['shops', 0.15], ['lightrail', 0.5], ['shops', 0.8]], ben: 0.45, rosie: 0.2, starCount: 8 },
+  { id: 'pool', theme: 'pool', title: 'Swimming pool', dest: 'Goldstein Goren pool, Hana Maron 2', route: 'Wachtel St, Jerusalem Blvd, Herzl St, Heinrich Mendelssohn, Hana Maron', realM: 2249, roughness: 0.4, seed: 53, par: 25,
+    sky: ['#7cc4ee', '#e9f7ff'], landmarks: [['shops', 0.2], ['palms', 0.55], ['stadium', 0.85]], ben: 0.5, rosie: 0.8, starCount: 9 },
+  { id: 'ceramics', theme: 'ceramics', title: 'Ceramics class', dest: 'Gal Ceramics, Eliplet 23', route: 'Wachtel St, Jerusalem Blvd, Eilat St, then Eliplet (the flea market quarter)', realM: 2320, roughness: 0.45, seed: 41, par: 26,
+    sky: ['#e8c3e0', '#ffe9cf'], landmarks: [['arches', 0.2], ['clocktower', 0.5], ['trees', 0.85]], ben: 0.35, rosie: 0.7, starCount: 9 },
+  { id: 'port', theme: 'beach', title: 'Jaffa Port', dest: 'Jaffa Port, Aliyah Sheniya quay', route: 'Wachtel St, Jerusalem Blvd, Marzuk VeAzar down to the quay', realM: 2654, roughness: 0.5, seed: 61, par: 29,
+    sky: ['#ffc79a', '#ffeccb'], landmarks: [['clocktower', 0.15], ['minaret', 0.5], ['port', 0.85]], ben: 0.6, rosie: 0.3, starCount: 10 },
+  { id: 'dance', theme: 'museum', title: 'Dance at Suzanne Dellal', dest: 'Suzanne Dellal Centre, Yechieli 5', route: 'Jerusalem Blvd, Shabazi and into Neve Tzedek', realM: 2676, roughness: 0.5, seed: 83, par: 29,
+    sky: ['#f2b6c6', '#ffe9d6'], landmarks: [['arches', 0.25], ['trees', 0.55], ['towers', 0.9]], ben: 0.4, rosie: 0.75, starCount: 10 },
+  { id: 'beach', theme: 'beach', title: 'The beach', dest: 'Charles Clore beach', route: 'Jerusalem Blvd, the old port road, then the Charles Clore promenade', realM: 2767, roughness: 0.6, seed: 67, par: 30,
+    sky: ['#ffb98c', '#ffe6b8'], landmarks: [['clocktower', 0.1], ['port', 0.35], ['sea', 0.7], ['palms', 0.9]], ben: 0.62, rosie: 0.4, starCount: 10 },
+  { id: 'holon', theme: 'work', title: 'Holon Institute of Technology', dest: 'HIT, Holon', route: 'South along Yitzhak Sade-Jaffa to Holon (HIT is on Calendar as a degree ceremony)', realM: 5472, roughness: 0.55, seed: 97, par: 56,
+    sky: ['#9fd3f0', '#fbeed2'], landmarks: [['lightrail', 0.2], ['towers', 0.6], ['trees', 0.9]], ben: 0.5, rosie: 0.25, starCount: 14 },
+  { id: 'sarona', theme: 'work', title: 'Sarona Park', dest: 'Sarona Park, Kirya', route: 'Jerusalem Blvd, Yehuda Halevi, Menachem Begin, then the Kirya towers', realM: 5635, roughness: 0.65, seed: 71, par: 58,
+    sky: ['#9bb7f0', '#f6e3f2'], landmarks: [['palms', 0.15], ['towers', 0.6], ['trees', 0.85]], ben: 0.4, rosie: 0.7, starCount: 14 },
+  { id: 'museum', theme: 'museum', title: 'Tel Aviv Museum of Art', dest: 'Tel Aviv Museum of Art, Sha\'ul HaMelech 27', route: 'Jerusalem Blvd, Yehuda Halevi, Begin, then Sha\'ul HaMelech', realM: 6311, roughness: 0.7, seed: 79, par: 66,
+    sky: ['#9bb7f0', '#f6e3f2'], landmarks: [['palms', 0.15], ['towers', 0.5], ['trees', 0.8]], ben: 0.4, rosie: 0.85, starCount: 15 },
 ];
 
 function rng(seed: number) {
@@ -57,6 +64,7 @@ function rng(seed: number) {
 }
 
 export interface Level extends LevelDef {
+  length: number;
   start: number;
   /** ground height (y down, metres) */
   h: (x: number) => number;
@@ -71,12 +79,14 @@ export interface Level extends LevelDef {
 export function buildLevel(def: LevelDef): Level {
   const r = rng(def.seed);
   const start = 0;
-  const end = def.length;
+  const length = Math.round(def.realM / REAL_PER_GAME);
+  const end = length;
   const nodesX: number[] = [];
   const nodesY: number[] = [];
   let x = -40;
   let y = 0;
   let k = 0;
+  const kickers: { x: number; y: number }[] = [];
   const amp = 0.8 + def.roughness * 2.6; // metres of height change per node
   while (x < end + 60) {
     nodesX.push(x);
@@ -89,6 +99,16 @@ export function buildLevel(def: LevelDef): Level {
     } else y = y * 0.5;
     nodesY.push(y);
     x += 7 + r() * 5;
+    if (!flat && k % 4 === 3 && x < end - 40) {
+      // a kicker: short steep take-off ramp, a flat lip, then a long drop to land on
+      const base = y;
+      nodesX.push(x); nodesY.push(base);
+      nodesX.push(x + 6); nodesY.push(base - 1.5 - r() * 0.5);
+      nodesX.push(x + 8.5); nodesY.push(base - 1.6 - r() * 0.5);
+      nodesX.push(x + 15); nodesY.push(base + 1.0);
+      kickers.push({ x: x + 8.5, y: base - 2.0 });
+      x += 21; y = base + 1.0;
+    }
     k++;
   }
   const h = (px: number) => {
@@ -107,6 +127,10 @@ export function buildLevel(def: LevelDef): Level {
     const sx = 18 + ((end - 40) * (i + 0.5)) / def.starCount;
     stars.push({ x: sx, y: h(sx) - 0.85 });
   }
+  // rainbows in the air above every kicker: you need speed and a jump to grab them
+  for (const kk of kickers) {
+    for (let j = 0; j < 4; j++) stars.push({ x: kk.x + 2.5 + j * 2.6, y: h(kk.x) - 3.2 - Math.sin((j / 3) * Math.PI) * 1.8 });
+  }
   const checkpoints = [Math.round(end / 3), Math.round((2 * end) / 3)];
-  return { ...def, start, h, slope, stars, checkpoints, nodesX, nodesY };
+  return { ...def, length, start, h, slope, stars, checkpoints, nodesX, nodesY };
 }
