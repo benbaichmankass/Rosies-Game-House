@@ -158,13 +158,13 @@ const t0 = performance.now();
 
 // 0. The search must actually reject impossible layouts (guards against a vacuous check).
 {
-  const wall = [makeObstacle(1, 'tramIn', 100, 0), makeObstacle(2, 'walker', 100, 0), makeObstacle(3, 'tramOut', 96, 0, false)];
-  // A tram in each side lane with no ramp and a walker in the middle is still passable by jumping onto a roof...
-  if (!passable(wall, 300).ok) fail('roof jump should get past tram/walker/tram');
+  const wall = [makeObstacle(1, 'tramIn', 100, 0), makeObstacle(2, 'bike', 100, 0), makeObstacle(3, 'tramOut', 96, 0, false)];
+  // A tram in each side lane with no ramp and a bike in the middle is still passable by jumping onto a roof...
+  if (!passable(wall, 300).ok) fail('roof jump should get past tram/bike/tram');
   // ...but not if Rosie could never jump high enough (no mount window): then it must be a wall.
   if (passable(wall, 300, { ...CONTROLS, mountFrom: 2, mountTo: 3 }).ok) fail('check accepts an impossible wall');
   // A ramp tram can be climbed without jumping.
-  const rampOnly = [makeObstacle(1, 'tramOut', 60, 0, true), makeObstacle(2, 'walker', 60, 0), makeObstacle(3, 'tramIn', 60, 0)];
+  const rampOnly = [makeObstacle(1, 'tramOut', 60, 0, true), makeObstacle(2, 'bike', 60, 0), makeObstacle(3, 'tramIn', 60, 0)];
   if (!passable(rampOnly, 300, { ...CONTROLS, mountFrom: 2, mountTo: 3 }).ok) fail('ramp should let Rosie climb a tram');
   // bars must be ducked: with ducking disabled a full row of bars is a wall, with it they're passable
   const bars = [0, 1, 2].map((l) => makeObstacle(10 + l, 'bar', 120, 0, false, l as 0 | 1 | 2));
