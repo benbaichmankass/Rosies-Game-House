@@ -166,6 +166,7 @@ export function makeObstacle(id: number, kind: Kind, D: number, variant: number,
     case 'walker':
       len = 0.6;
       v = 1.3;
+      tall = false; // people can be jumped over
       break;
     case 'bike':
       len = 1.8;
@@ -524,12 +525,7 @@ export class Spawner {
           if (o.start < this.laneFree[lane] + 14) continue;
           if (this.reach.try(o, Math.max(this.maxEnd, o.end) + 25)) this.accept(o);
         }
-        // the platform canopy reaches over both tracks at roof height (duck if you're riding a tram through)
-        const mid = st - 2 + PLATFORM_LEN / 2;
-        for (const lane of [0, 2] as Lane[]) {
-          const c = makeObstacle(this.nextId, 'canopy', mid, 0, false, lane);
-          if (this.reach.try(c, Math.max(this.maxEnd, c.end) + 25)) this.accept(c);
-        }
+        const mid = st - 2 + PLATFORM_LEN / 2; // open-air platforms: no roof, nothing to duck
         this.cursor = mid;
         return;
       }

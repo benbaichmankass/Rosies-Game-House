@@ -2,7 +2,7 @@
  * Real places on Sderot Yerushalayim (Jerusalem Boulevard), Yafo. Pure data, no DOM.
  * Every name here was confirmed from a published source (Time Out Tel Aviv 2019 and 2024, Maariv 2024,
  * OpenStreetMap shop points); listed in the PRs that added them. Signs are drawn in plain lettering, no logos;
- * where we could not confirm the Hebrew spelling the sign shows the English name only. Chains are left out.
+ * where we could not confirm the Hebrew spelling the sign shows the English name only. Chains (Super-Pharm No. 49, Tiv Taam No. 4, Yanson No. 57) are drawn with plain lettering, no logos.
  */
 
 /**
@@ -14,6 +14,7 @@
 export interface Shop { he?: string; en: string; no: number }
 /** Even house numbers: the WEST side (on Rosie's left walking north). */
 export const SHOPS_EVEN: Shop[] = [
+  { he: 'טיב טעם', en: 'Tiv Taam', no: 4 },
   { he: 'שווארמה איציק הגדול', en: 'Shawarma Itzik HaGadol', no: 2 },
   { he: 'גואטה', en: 'Guetta', no: 8 },
   { he: 'הבשרים של זלמן', en: "Zalman's Meats", no: 20 },
@@ -41,6 +42,7 @@ export const SHOPS_ODD: Shop[] = [
   { he: 'גודיק קפה', en: 'Godik Café', no: 41 },
   { he: 'שם טוב פירות וירקות', en: 'Shem Tov Fruit & Veg', no: 57 },
   { he: 'ינסון', en: 'Yanson', no: 57 },
+  { he: 'סופר-פארם', en: 'Super-Pharm', no: 49 },
   { he: 'פונדק הרצל', en: 'Pundak Herzl', no: 67 },
   { en: 'Perach Bar', no: 67 },
   { he: 'זעתר מרקט', en: 'Zaatar Market', no: 75 },

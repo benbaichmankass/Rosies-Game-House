@@ -557,6 +557,20 @@ export class Scene {
     g.fillStyle = this.tc(fill);
     g.fill();
   }
+  /** A small floating label pill above something: text on a coloured background, camera-facing. */
+  private pill(g: CanvasRenderingContext2D, x: number, y: number, s: number, text: string, bg: string, fg = '#fff', pulse = 0) {
+    const fs = Math.round(Math.max(10, Math.min(17, s * 0.22))) * (1 + pulse * 0.08);
+    g.save();
+    g.font = `900 ${fs}px Rubik, system-ui, sans-serif`;
+    const w = g.measureText(text).width + fs * 0.9, h = fs * 1.5;
+    g.translate(x, y);
+    g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, h / 2);
+    g.fillStyle = bg; g.fill();
+    g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.9)'; g.stroke();
+    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, 0, 1);
+    g.restore();
+  }
   private strip(g: CanvasRenderingContext2D, x1: number, x2: number, g1: number, g2: number, fill: string, y = 0) {
     this.quad(g, this.P(x1, y, g1), this.P(x2, y, g1), this.P(x2, y, g2), this.P(x1, y, g2), fill);
   }
@@ -580,7 +594,8 @@ export class Scene {
           S(side * 1.18, side * 2.62, seg === 'south' ? '#958f86' : seg === 'mall' ? '#a98068' : '#b8a07f'); // track bed
           S(side * 0.85, side * 1.1, '#cdbca2');                                 // planter edge / pavers
         }
-        S(-0.85, 0.85, '#a9604c');                                               // two-way bike path
+        S(-0.85, 0, '#d9d0c0');                                                  // footpath (west half of the median strip)
+        S(0, 0.85, '#a9604c');                                                   // two-way bike path (east half)
       } else if (seg === 'kaufman') {
         S(-12, 12, '#6a6763');                                                   // street crossing
         for (const side of [-1, 1]) S(side * 9.5, side * 14, '#cfc5b3');
@@ -614,7 +629,11 @@ export class Scene {
           }
           if (seg === 'south' && k % 4 < 2) this.strip(g, side * 2.75, side * 2.8, a, b, fogc('#e9e4da', fg)); // road edge line
         }
-        if (k % 3 === 0) this.strip(g, -0.035, 0.035, a, a + 1.4, fogc('#f4efe6', fg));
+        // footpath: paving joints; solid kerb line between footpath and bike path
+        this.strip(g, -0.78, -0.04, a, a + 0.05, fogc('#b3a998', fg));
+        if (k % 2 === 0) this.strip(g, -0.42, -0.4, a, b, fogc('#c4baa8', fg));
+        this.strip(g, -0.04, 0.0, a, b, fogc('#efe8dc', fg));
+        if (k % 3 === 0) this.strip(g, 0.41, 0.44, a, a + 1.4, fogc('#f4efe6', fg));
         for (const side of [-1, 1]) this.strip(g, side * 0.78, side * 0.82, a, b, fogc('#efe8dc', fg));
       } else if (seg === 'kaufman') {
         // zebra crossings across the junction, and lane lines
@@ -637,8 +656,8 @@ export class Scene {
       const seg = segmentAt(d + gap);
       if (seg === 'kaufman' || seg === 'park') continue;
       const fg = this.fog(gap);
-      this.bikeSymbol(g, -0.42, gap, fogc('#f4efe6', fg), 1);
-      this.bikeSymbol(g, 0.42, gap + 5, fogc('#f4efe6', fg), -1);
+      this.bikeSymbol(g, 0.42, gap, fogc('#f4efe6', fg), 1);
+      this.bikeSymbol(g, 0.42, gap + 7, fogc('#f4efe6', fg), -1);
     }
     // rails where there is track (with warning glow when a tram is near)
     for (const pc of segs) {
@@ -1061,7 +1080,7 @@ export class Scene {
     }
   }
 
-  /** Platform shelter: posts at both edges of the platform, a glass canopy over the middle, a bench. */
+  /** Platform shelter: posts at both edges of the platform, open sky above (no roof), a bench. */
   private shelter(g: CanvasRenderingContext2D, c: number) {
     const minGap = NEAR_Z - CAM_BACK + 0.05;
     const a = c - 7, b = c + 7;
@@ -1072,19 +1091,15 @@ export class Scene {
     for (let z = b; z >= a; z -= 3.5) {
       if (z < minGap) continue;
       for (const x of [-0.98, 0.98]) {
-        const p1 = this.P(x, 0.12, z), p2 = this.P(x, 2.72, z);
+        const p1 = this.P(x, 0.12, z), p2 = this.P(x, 1.9, z);
         g.lineWidth = Math.max(1, p1.s * 0.06);
         g.beginPath(); g.moveTo(p1.x, p1.y); g.lineTo(p2.x, p2.y); g.stroke();
       }
     }
-    // canopy underside (seen from below), red fascia along both edges
-    this.quad(g, this.P(-1.05, 2.75, a2), this.P(1.05, 2.75, a2), this.P(1.05, 2.75, b), this.P(-1.05, 2.75, b), fogc('#e8e4dc', fg));
-    for (const side of [-1, 1]) this.quad(g, this.P(side * 1.05, 2.55, a2), this.P(side * 1.05, 2.82, a2), this.P(side * 1.05, 2.82, b), this.P(side * 1.05, 2.55, b), fogc('#d22e2e', fg));
-    if (a > minGap) this.quad(g, this.P(-1.05, 2.55, a), this.P(1.05, 2.55, a), this.P(1.05, 2.82, a), this.P(-1.05, 2.82, a), fogc('#b82626', fg));
     if (this.L.lamps > 0.02) {
       for (const z of [c - 4, c, c + 4]) {
         if (z < minGap) continue;
-        const lp = this.P(0, 2.65, z);
+        const lp = this.P(0, 2.0, z);
         this.glow(g, lp.x, lp.y, lp.s * 1.6, this.L.lamps, '230,240,255');
         this.groundPool(g, this.P(0, 0.12, z), 1.3, this.L.lamps * 0.8);
       }
@@ -1245,7 +1260,11 @@ export class Scene {
       if (gap + CAM_BACK < NEAR_Z + 0.5 || gap + CAM_BACK > FAR) continue;
       const waving = gap < 22 && gap > -3;
       const frame = waving ? 1 + (Math.floor(this.t * 5) % 2) : 0;
-      items.push({ gap, fn: () => this.sprite(g, this.sp.shai, this.P(0.8, 0.12, gap), gap, frame) });
+      items.push({ gap, fn: () => {
+        const p2 = this.P(0.8, 0.12, gap);
+        this.sprite(g, this.sp.shai, p2, gap, frame);
+        if (gap < 12 && gap > -3) { const q = this.P(0.8, 2.5, gap); this.pill(g, q.x, q.y, q.s, '🐶 Puppy!', '#ffffff', '#c0602e'); }
+      } });
     }
     // Easter egg: football fans in red along the Bloomfield Stadium stretch (tap one: Rosie nips them)
     this.fanHits = [];
@@ -1259,6 +1278,9 @@ export class Scene {
         fn: () => {
           const p = this.P(fan.x, 0, gap);
           this.sprite(g, this.sp.fans[fan.variant], p, gap, frame);
+          if (bitAt === undefined && gap > -1 && gap < 28) {
+            this.pill(g, p.x, p.y - p.s * 2.45, p.s, '🦷 BITE +200', '#e0a800', '#3b2400', Math.sin(this.t * 6));
+          }
           if (bitAt === undefined && gap > -1 && gap < 12) {
             const w = this.sp.fans[0].w * p.s, h = this.sp.fans[0].h * p.s;
             this.fanHits.push({ id: fan.id, x0: p.x - w * 0.7, y0: p.y - h, x1: p.x + w * 0.7, y1: p.y + 6 });
@@ -1357,7 +1379,11 @@ export class Scene {
       else if (o.kind === 'canopy') { sp = this.sp.canopyBeam; y = ROOF_H + 0.55; }
       else if (seg === 'south') { sp = this.sp.gantry; }
       else { sp = seg === 'mandate' && o.variant % 2 ? this.sp.roofFrond : this.sp.roofBranch[o.variant % 2]; y = ROOF_H + 0.6; }
-      items.push({ gap: gap + 0.2, fn: () => this.sprite(g, sp, this.P(x, y, gap), gap, 0, o.variant % 4 === 1) });
+      items.push({ gap: gap + 0.2, fn: () => {
+        const p0 = this.P(x, y, gap);
+        this.sprite(g, sp, p0, gap, 0, o.variant % 4 === 1);
+        if (gap > 1.5 && gap < 20 && fr.showObstacles) { const q = this.P(x, y + (o.duckLevel ? 1.5 : 2.5), gap); this.pill(g, q.x, q.y, q.s, '⬇ DUCK', '#d22e2e'); }
+      } });
       return;
     }
     const frame = Math.floor(fr.t * (o.kind === 'bike' ? 12 : 7) + o.id) % 4;
@@ -1365,8 +1391,17 @@ export class Scene {
     if (o.kind === 'walker') sp = this.sp.walkers[o.variant % this.sp.walkers.length];
     else if (o.kind === 'bike') sp = this.sp.bikers[o.variant % this.sp.bikers.length];
     else sp = this.sp.lows[o.variant % this.sp.lows.length];
-    const sway = o.kind === 'walker' ? Math.sin(fr.t * 2 + o.id) * 0.1 : 0;
-    items.push({ gap, fn: () => this.sprite(g, sp, this.P(x + sway, 0, gap), gap, frame) });
+    // on the median strip walkers keep to the footpath (left), bikes to the bike path (right)
+    const onMedian = o.lane === 1 && (segmentAt(o.start) === 'south' || segmentAt(o.start) === 'mall' || segmentAt(o.start) === 'mandate');
+    const off = onMedian ? (o.kind === 'walker' ? -0.28 : o.kind === 'bike' ? 0.28 : 0) : 0;
+    const sway = (o.kind === 'walker' ? Math.sin(fr.t * 2 + o.id) * 0.06 : 0) + off;
+    const word = o.kind === 'bike' ? '⬅➡ DODGE' : '⬆ JUMP';
+    const hh = o.kind === 'walker' ? 2.3 : o.kind === 'bike' ? 2.2 : 1.2;
+    items.push({ gap, fn: () => {
+      const p1 = this.P(x + sway, 0, gap);
+      this.sprite(g, sp, p1, gap, frame);
+      if (gap > 1.5 && gap < 18 && fr.showObstacles) { const q = this.P(x + sway, hh, gap); this.pill(g, q.x, q.y, q.s, word, '#d22e2e'); }
+    } });
   }
 
   private drawTram(g: CanvasRenderingContext2D, o: Obstacle, xc: number, near: number, far: number, fr: Frame) {

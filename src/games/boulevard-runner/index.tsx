@@ -8,7 +8,7 @@ import { timeOfDay } from './daynight';
 import { Scene } from './scene';
 import { Sfx } from './audio';
 import type { Obstacle } from './spawner';
-import { stationsIn, station, platformStart, PLATFORM_LEN, fansNear, lapOf } from './route';
+import { stationsIn, station, platformStart, PLATFORM_LEN, fansNear, lapOf, lapU, SHAI_U } from './route';
 
 type Screen = 'start' | 'play' | 'paused' | 'over';
 
@@ -56,10 +56,9 @@ function hitLine(o: Obstacle | null): string {
     case 'tramOut': return 'Ran into the back of a tram! Jump, or take the yellow ramp, to get on the roof.';
     case 'tramStop': return 'Bumped into a tram waiting at the station. Jump up onto its roof!';
     case 'bike': return 'Bonk! A bike rider on the promenade.';
-    case 'walker': return 'Bumped into someone out for a walk.';
+    case 'walker': return 'Bumped into a pedestrian! Swipe up to jump over people, or change lanes.';
     case 'bar': return 'Bonk! Swipe down to duck under low branches and barriers.';
     case 'branch': return 'A branch at roof height! Swipe down to duck while riding a tram.';
-    case 'canopy': return 'The station canopy! Duck (swipe down) when you ride a tram through a station.';
     default: return 'Tripped! Swipe up to jump the low stuff.';
   }
 }
@@ -203,6 +202,7 @@ export default function Game({ onExit }: GameProps) {
     let prev = performance.now();
     let hudTimer = 0;
     let fanTipLap = -1;
+    let puppyLap = -1;
     const idleObstacles: Obstacle[] = [];
     const local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
     const showBanner = (title: string, sub: string) => {
@@ -261,7 +261,21 @@ export default function Game({ onExit }: GameProps) {
         // first time the red-shirted fans come into view on a lap: tell the player they can tap them
         if (!run.crashed && fanTipLap !== lapOf(run.d) && fansNear(run.d, run.d + 45).length) {
           fanTipLap = lapOf(run.d);
-          showBanner('Football fans!', 'Tap one as you pass: Rosie nips them +100');
+          showBanner('Football fans!', 'Tap one as you pass: Rosie bites them for +200');
+        }
+        // Shay on the Isakov platform shouts "puppy" as Rosie passes
+        if (!run.crashed) {
+          const u = lapU(run.d);
+          if (puppyLap !== lapOf(run.d) && u > SHAI_U - 5 && u < SHAI_U + 6) {
+            puppyLap = lapOf(run.d);
+            try {
+              if (!sfx.current.muted && 'speechSynthesis' in window) {
+                const ut = new SpeechSynthesisUtterance('puppy');
+                ut.rate = 1.1; ut.pitch = 1.3; ut.volume = 1;
+                window.speechSynthesis.speak(ut);
+              }
+            } catch { /* speech is optional */ }
+          }
         }
         hudTimer += dt;
         if (hudTimer > 0.08 && scoreRef.current) {
@@ -391,7 +405,12 @@ export default function Game({ onExit }: GameProps) {
             <div className="text-[13px] font-bold tracking-[0.2em] text-[#c0602e]">YAFO · JAFFA</div>
             <div className="text-[28px] font-black leading-[1.05] mt-1">Jerusalem Boulevard Runner</div>
             <div className="text-[15px] font-medium mt-3 leading-snug">
-              Walk Rosie down the boulevard. <b>Swipe ← →</b> to change lanes, <b>swipe ↑</b> to jump, <b>swipe ↓</b> to duck. Dodge walkers and bikes, hop onto the light rail's roof and grab treats and power-ups (🛹 🧲 ⭐x2 🎈 👟).
+              Walk Rosie down the boulevard. <b>Swipe ← →</b> to change lanes, <b>swipe ↑</b> to jump, <b>swipe ↓</b> to duck. Hop onto the light rail's roof and grab treats and power-ups (🛹 🧲 ⭐x2 🎈 👟).
+            </div>
+            <div className="text-left text-[14px] font-bold mt-3 leading-snug rounded-xl bg-[rgba(255,255,255,0.55)] p-3">
+              <div>🔴 <b>AVOID:</b> people (jump over them), bikes (change lane), low branches (duck), trams head-on (jump onto the roof)</div>
+              <div className="mt-1">🟢 <b>COLLECT:</b> 🦴 treats and power-ups</div>
+              <div className="mt-1">🟡 <b>BITE:</b> tap the red-shirt football fans: <b>+200</b> each!</div>
             </div>
             <button className="br-btn w-full mt-4 py-3 text-[20px]" onClick={start}>PLAY</button>
             <div className="text-[13px] font-bold mt-3 opacity-80">BEST {best}</div>
